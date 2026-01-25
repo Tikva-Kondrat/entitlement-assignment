@@ -1,245 +1,189 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { assignmentsAPI, usersAPI, entitlementsAPI, type User, type Entitlement } from '@/lib/api';
+import { useState } from 'react';
 import Link from 'next/link';
+import type { UserDto, UserEntitlementDto } from '@/modules/admin/api/types/dto';
+import { useGetAllUsers } from '@/modules/admin/api/users/users.hooks';
+import { useGetAllEntitlements } from '@/modules/admin/api/entitlements/entitlements.hooks';
+import { useAssign, useUnassign } from '@/modules/admin/api/assignments/assignments.hooks';
+
+function getAssignedUserIds(
+  entitlementId: string,
+  entitlements: { id: string; userEntitlements?: UserEntitlementDto[] }[]
+): string[] {
+  const e = entitlements.find((x) => x.id === entitlementId);
+  return e?.userEntitlements?.map((ue) => ue.userId) ?? [];
+}
 
 export default function AssignmentsPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [entitlements, setEntitlements] = useState<Entitlement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [selectedEntitlement, setSelectedEntitlement] = useState<string>('');
-  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<'assign' | 'unassign'>('assign');
+  const [selectedEntitlement, setSelectedEntitlement] = useState('');
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const { data: users = [], isLoading: usersLoading } = useGetAllUsers();
+  const { data: entitlements = [], isLoading: entitlementsLoading } = useGetAllEntitlements();
+  const assign = useAssign();
+  const unassign = useUnassign();
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    
-    const [usersRes, entitlementsRes] = await Promise.all([
-      usersAPI.getAll(),
-      entitlementsAPI.getAll(),
-    ]);
+  const isLoading = usersLoading || entitlementsLoading;
+  const mutationError = assign.isError ? assign.error : unassign.isError ? unassign.error : null;
+  const mutationPending = assign.isPending || unassign.isPending;
 
-    if (usersRes.success && usersRes.data) {
-      setUsers(usersRes.data);
-    }
-    if (entitlementsRes.success && entitlementsRes.data) {
-      setEntitlements(entitlementsRes.data);
-    }
-    
-    setLoading(false);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
+    setSuccessMessage(null);
+    if (!selectedEntitlement || selectedUsers.length === 0) return;
 
-    if (!selectedEntitlement) {
-      setError('Please select an entitlement');
-      return;
-    }
-
-    if (selectedUsers.length === 0) {
-      setError('Please select at least one user');
-      return;
-    }
-
-    const response = viewMode === 'assign'
-      ? await assignmentsAPI.assign(selectedEntitlement, selectedUsers)
-      : await assignmentsAPI.unassign(selectedEntitlement, selectedUsers);
-
-    if (response.success) {
-      setSuccess(response.message || 'Operation successful');
-      setSelectedEntitlement('');
-      setSelectedUsers([]);
-      loadData();
+    if (viewMode === 'assign') {
+      assign.mutate(
+        { entitlementId: selectedEntitlement, userIds: selectedUsers },
+        {
+          onSuccess: (res) => {
+            setSuccessMessage(`Assigned to ${res.assigned} user(s)`);
+            setSelectedEntitlement('');
+            setSelectedUsers([]);
+          },
+        }
+      );
     } else {
-      setError(response.error || 'Operation failed');
+      unassign.mutate(
+        { entitlementId: selectedEntitlement, userIds: selectedUsers },
+        {
+          onSuccess: (res) => {
+            setSuccessMessage(`Unassigned from ${res.unassigned} user(s)`);
+            setSelectedEntitlement('');
+            setSelectedUsers([]);
+          },
+        }
+      );
     }
   };
 
   const toggleUser = (userId: string) => {
     setSelectedUsers((prev) =>
-      prev.includes(userId)
-        ? prev.filter((id) => id !== userId)
-        : [...prev, userId]
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
     );
   };
 
-  const getAssignedUsers = (entitlementId: string) => {
-    const entitlement = entitlements.find((e) => e.id === entitlementId);
-    return entitlement?.userEntitlements?.map((ue) => ue.userId) || [];
+  const switchView = (mode: 'assign' | 'unassign') => {
+    setViewMode(mode);
+    setSelectedUsers([]);
+    setSuccessMessage(null);
   };
 
-  if (loading) return <div style={{ padding: '2rem' }}>Loading...</div>;
+  const onEntitlementChange = (entitlementId: string) => {
+    setSelectedEntitlement(entitlementId);
+    if (viewMode === 'unassign' && entitlementId) {
+      setSelectedUsers(getAssignedUserIds(entitlementId, entitlements));
+    } else {
+      setSelectedUsers([]);
+    }
+  };
+
+  const assignedIds = selectedEntitlement
+    ? getAssignedUserIds(selectedEntitlement, entitlements)
+    : [];
+  const displayError = (mutationError as { message?: string })?.message;
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl p-8">
+        <p className="text-gray-500">Loading...</p>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <Link href="/admin" style={{ color: '#0070f3', textDecoration: 'none', marginRight: '1rem' }}>
+    <div className="mx-auto max-w-4xl p-8">
+      <div className="mb-8">
+        <Link href="/admin" className="mr-4 text-blue-600 no-underline hover:underline">
           ← Back to Dashboard
         </Link>
-        <h1>Assignments Management</h1>
+        <h1 className="mt-2 text-2xl font-bold">Assignments Management</h1>
       </div>
 
-      <div style={{ marginBottom: '2rem', display: 'flex', gap: '1rem' }}>
+      <div className="mb-8 flex gap-4">
         <button
-          onClick={() => {
-            setViewMode('assign');
-            setSelectedUsers([]);
-            setError(null);
-            setSuccess(null);
-          }}
-          style={{
-            padding: '0.75rem 1.5rem',
-            backgroundColor: viewMode === 'assign' ? '#0070f3' : '#e0e0e0',
-            color: viewMode === 'assign' ? 'white' : '#333',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-          }}
+          type="button"
+          onClick={() => switchView('assign')}
+          className={`rounded px-6 py-3 transition ${
+            viewMode === 'assign'
+              ? 'bg-blue-600 text-white hover:bg-blue-700'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+          }`}
         >
           Assign Entitlement
         </button>
         <button
-          onClick={() => {
-            setViewMode('unassign');
-            setSelectedUsers([]);
-            setError(null);
-            setSuccess(null);
-          }}
-          style={{
-            padding: '0.75rem 1.5rem',
-            backgroundColor: viewMode === 'unassign' ? '#0070f3' : '#e0e0e0',
-            color: viewMode === 'unassign' ? 'white' : '#333',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-          }}
+          type="button"
+          onClick={() => switchView('unassign')}
+          className={`rounded px-6 py-3 transition ${
+            viewMode === 'unassign'
+              ? 'bg-blue-600 text-white hover:bg-blue-700'
+              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+          }`}
         >
           Unassign Entitlement
         </button>
       </div>
 
-      {error && (
-        <div style={{
-          padding: '1rem',
-          backgroundColor: '#fee',
-          color: '#c00',
-          borderRadius: '4px',
-          marginBottom: '1rem',
-        }}>
-          {error}
-        </div>
+      {mutationError && displayError && (
+        <div className="mb-4 rounded bg-red-100 p-4 text-red-700">{displayError}</div>
       )}
-
-      {success && (
-        <div style={{
-          padding: '1rem',
-          backgroundColor: '#efe',
-          color: '#0a0',
-          borderRadius: '4px',
-          marginBottom: '1rem',
-        }}>
-          {success}
-        </div>
+      {successMessage && (
+        <div className="mb-4 rounded bg-green-100 p-4 text-green-800">{successMessage}</div>
       )}
 
       <form
         onSubmit={handleSubmit}
-        style={{
-          padding: '1.5rem',
-          border: '1px solid #ddd',
-          borderRadius: '8px',
-          marginBottom: '2rem',
-          backgroundColor: '#f9f9f9',
-        }}
+        className="mb-8 rounded-lg border border-gray-200 bg-gray-50 p-6"
       >
-        <h2>{viewMode === 'assign' ? 'Assign Entitlement to Users' : 'Unassign Entitlement from Users'}</h2>
-        
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
-            Select Entitlement:
-          </label>
+        <h2 className="mb-6 text-lg font-semibold">
+          {viewMode === 'assign' ? 'Assign Entitlement to Users' : 'Unassign Entitlement from Users'}
+        </h2>
+
+        <div className="mb-6">
+          <label className="mb-2 block text-sm font-bold">Select Entitlement</label>
           <select
             value={selectedEntitlement}
-            onChange={(e) => {
-              setSelectedEntitlement(e.target.value);
-              if (viewMode === 'unassign') {
-                const assigned = getAssignedUsers(e.target.value);
-                setSelectedUsers(assigned);
-              } else {
-                setSelectedUsers([]);
-              }
-            }}
+            onChange={(e) => onEntitlementChange(e.target.value)}
             required
-            style={{
-              width: '100%',
-              padding: '0.5rem',
-              border: '1px solid #ddd',
-              borderRadius: '4px',
-            }}
+            className="w-full rounded border border-gray-300 px-3 py-2"
           >
             <option value="">-- Select Entitlement --</option>
-            {entitlements.map((entitlement) => (
-              <option key={entitlement.id} value={entitlement.id}>
-                {entitlement.name || 'Unnamed'} ({entitlement.userEntitlements?.length || 0} users)
+            {entitlements.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name ?? 'Unnamed'} ({e.userEntitlements?.length ?? 0} users)
               </option>
             ))}
           </select>
         </div>
 
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
-            Select Users:
-          </label>
-          <div style={{
-            maxHeight: '300px',
-            overflowY: 'auto',
-            border: '1px solid #ddd',
-            borderRadius: '4px',
-            padding: '1rem',
-            backgroundColor: 'white',
-          }}>
-            {users.map((user) => {
-              const isAssigned = selectedEntitlement
-                ? getAssignedUsers(selectedEntitlement).includes(user.id)
-                : false;
-              
+        <div className="mb-6">
+          <label className="mb-2 block text-sm font-bold">Select Users</label>
+          <div className="max-h-[300px] overflow-y-auto rounded border border-gray-200 bg-white p-4">
+            {users.map((user: UserDto) => {
+              const isAssigned = assignedIds.includes(user.id);
               const isDisabled = viewMode === 'unassign' && !isAssigned;
-
               return (
                 <label
                   key={user.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.5rem',
-                    cursor: isDisabled ? 'not-allowed' : 'pointer',
-                    opacity: isDisabled ? 0.5 : 1,
-                  }}
+                  className={`flex cursor-pointer items-center gap-2 px-2 py-1 ${
+                    isDisabled ? 'cursor-not-allowed opacity-50' : ''
+                  }`}
                 >
                   <input
                     type="checkbox"
                     checked={selectedUsers.includes(user.id)}
                     onChange={() => !isDisabled && toggleUser(user.id)}
                     disabled={isDisabled}
+                    className="rounded"
                   />
                   <span>
                     {user.name} ({user.email})
                     {isAssigned && viewMode === 'assign' && (
-                      <span style={{ color: '#999', fontSize: '0.875rem', marginLeft: '0.5rem' }}>
-                        (already assigned)
-                      </span>
+                      <span className="ml-2 text-sm text-gray-400">(already assigned)</span>
                     )}
                   </span>
                 </label>
@@ -247,60 +191,48 @@ export default function AssignmentsPage() {
             })}
           </div>
           {selectedUsers.length > 0 && (
-            <p style={{ marginTop: '0.5rem', color: '#666', fontSize: '0.875rem' }}>
-              {selectedUsers.length} user(s) selected
-            </p>
+            <p className="mt-2 text-sm text-gray-600">{selectedUsers.length} user(s) selected</p>
           )}
         </div>
 
         <button
           type="submit"
-          style={{
-            padding: '0.75rem 1.5rem',
-            backgroundColor: viewMode === 'assign' ? '#0070f3' : '#dc3545',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-          }}
+          className={`rounded px-6 py-3 text-white transition disabled:opacity-60 ${
+            viewMode === 'assign' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-700'
+          }`}
+          disabled={mutationPending}
         >
           {viewMode === 'assign' ? 'Assign' : 'Unassign'}
         </button>
       </form>
 
       <div>
-        <h2>Current Assignments Overview</h2>
-        <div style={{ display: 'grid', gap: '1rem' }}>
+        <h2 className="mb-4 text-lg font-semibold">Current Assignments Overview</h2>
+        <div className="grid gap-4">
           {entitlements.map((entitlement) => {
-            const assignedUsers = entitlement.userEntitlements || [];
+            const assigned = entitlement.userEntitlements ?? [];
             return (
               <div
                 key={entitlement.id}
-                style={{
-                  padding: '1.5rem',
-                  border: '1px solid #ddd',
-                  borderRadius: '8px',
-                }}
+                className="rounded-lg border border-gray-200 bg-white p-6"
               >
-                <h3 style={{ margin: '0 0 1rem 0' }}>
-                  {entitlement.name || 'Unnamed Entitlement'}
-                </h3>
-                <p style={{ margin: '0 0 0.5rem 0', color: '#666' }}>
-                  <strong>Assigned to {assignedUsers.length} user(s):</strong>
+                <h3 className="mb-4 font-semibold">{entitlement.name ?? 'Unnamed Entitlement'}</h3>
+                <p className="mb-2 text-gray-600">
+                  <strong>Assigned to {assigned.length} user(s):</strong>
                 </p>
-                {assignedUsers.length > 0 ? (
-                  <ul style={{ margin: 0, paddingLeft: '1.5rem' }}>
-                    {assignedUsers.map((ue) => {
-                      const user = users.find((u) => u.id === ue.userId);
+                {assigned.length > 0 ? (
+                  <ul className="list-inside list-disc space-y-1 pl-5">
+                    {assigned.map((ue: UserEntitlementDto) => {
+                      const u = ue.user ?? users.find((x: UserDto) => x.id === ue.userId);
                       return (
-                        <li key={ue.id} style={{ marginBottom: '0.25rem' }}>
-                          {user ? `${user.name} (${user.email})` : 'Unknown user'}
+                        <li key={ue.id}>
+                          {u ? `${u.name} (${u.email})` : 'Unknown user'}
                         </li>
                       );
                     })}
                   </ul>
                 ) : (
-                  <p style={{ color: '#999', fontStyle: 'italic' }}>No users assigned</p>
+                  <p className="italic text-gray-400">No users assigned</p>
                 )}
               </div>
             );

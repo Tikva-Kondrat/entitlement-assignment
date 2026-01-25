@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import {AssignmentService} from "../services";
+import { AssignmentService } from '../services';
 
 const assignmentService = new AssignmentService();
 
@@ -9,11 +9,7 @@ export const assignEntitlementToUsers = async (req: Request, res: Response) => {
     entitlementId,
     userIds
   );
-  res.status(201).json({
-    success: true,
-    data: result,
-    message: `Assigned entitlement to ${result.assigned} user(s)`,
-  });
+  res.status(201).json(result);
 };
 
 export const unassignEntitlementFromUsers = async (
@@ -25,15 +21,11 @@ export const unassignEntitlementFromUsers = async (
     entitlementId,
     userIds
   );
-  res.json({
-    success: true,
-    data: result,
-    message: `Unassigned entitlement from ${result.unassigned} user(s)`,
-  });
+  res.json(result);
 };
 
 export const getUserEntitlements = async (req: Request, res: Response) => {
   const { userId } = req.params;
   const userEntitlements = await assignmentService.getUserEntitlements(userId);
-  res.json({ success: true, data: userEntitlements });
+  res.json(userEntitlements);
 };

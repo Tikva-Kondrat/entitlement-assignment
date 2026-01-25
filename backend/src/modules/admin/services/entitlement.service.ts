@@ -1,5 +1,5 @@
 import { EntitlementRepository } from '../repositories';
-import { Prisma } from '.prisma/client/client';
+import { Prisma } from '@prisma/client';
 import { NotFoundError, BadRequestError } from '../../../shared';
 
 export class EntitlementService {

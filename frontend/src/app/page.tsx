@@ -2,24 +2,17 @@ import Link from 'next/link';
 
 export default function Home() {
   return (
-    <main style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-      <h1>Welcome to Entitlements</h1>
-      <p>This is your Next.js + TypeScript frontend application.</p>
-      <div style={{ marginTop: '2rem' }}>
+    <main className="mx-auto max-w-3xl p-8">
+      <h1 className="text-2xl font-bold">Welcome to Entitlements</h1>
+      <p className="mt-2 text-gray-600">This is your Next.js + TypeScript frontend application.</p>
+      <div className="mt-8">
         <Link
           href="/admin"
-          style={{
-            display: 'inline-block',
-            padding: '1rem 2rem',
-            backgroundColor: '#0070f3',
-            color: 'white',
-            textDecoration: 'none',
-            borderRadius: '8px',
-          }}
+          className="inline-block rounded-lg bg-blue-600 px-6 py-3 text-white no-underline transition hover:bg-blue-700"
         >
           Go to Admin Dashboard →
         </Link>
       </div>
     </main>
-  )
+  );
 }

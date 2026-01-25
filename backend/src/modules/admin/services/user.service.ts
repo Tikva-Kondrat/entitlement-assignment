@@ -1,5 +1,5 @@
 import { UserRepository } from '../repositories';
-import { Prisma } from '.prisma/client/client';
+import { Prisma } from '@prisma/client';
 import { NotFoundError, BadRequestError, ConflictError } from '../../../shared';
 import { isPrismaError } from '../../../shared';
 

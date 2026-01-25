@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-The server will start on `http://localhost:3001` (or the port specified in `.env`).
+The server will start on `http://localhost:4000` (or the port specified in `.env`).
 
 ### Build
 
@@ -34,5 +34,5 @@ npm start
 
 Copy `.env.example` to `.env` and configure:
 
-- `PORT` - Server port (default: 3000)
+- `PORT` - Server port (default: 4000)
 - `NODE_ENV` - Environment (development/production)

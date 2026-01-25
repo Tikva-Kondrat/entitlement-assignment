@@ -1,0 +1,29 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Build outputs
+.next
+out
+dist
+build
+coverage
+
+# Lock files
+**/package-lock.json
+**/yarn.lock
+**/pnpm-lock.yaml
+
+# Generated
+*.tsbuildinfo
+next-env.d.ts
+**/generated
+
+# Prisma
+**/prisma/migrations
+
+# Misc
+.DS_Store
+*.min.js
+*.min.css

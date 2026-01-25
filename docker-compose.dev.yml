@@ -1,0 +1,18 @@
+# Development docker-compose override
+# Use: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: builder
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://entitlements_user:entitlements_password@postgres:5432/entitlements_db
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/prisma:/app/prisma
+      - /app/node_modules
+      - /app/dist
+    command: npm run dev

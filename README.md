@@ -19,8 +19,8 @@ entitlements/
 
 ### Prerequisites
 
-- Node.js (v18 or higher)
-- Docker and Docker Compose (for PostgreSQL database)
+- Node.js (v18 or higher) - For local development
+- Docker and Docker Compose - For running the full stack
 
 ### Database Setup
 
@@ -93,6 +93,50 @@ The backend API will be available at `http://localhost:3001`
    ```
 
 The frontend will be available at `http://localhost:3000`
+
+## Docker Setup (Recommended)
+
+You can run the entire stack using Docker Compose:
+
+### Production Mode
+
+1. Start all services (database + backend):
+   ```bash
+   docker-compose up -d
+   ```
+
+2. Run database migrations:
+   ```bash
+   docker-compose exec backend npx prisma migrate deploy
+   ```
+
+3. (Optional) Seed the database:
+   ```bash
+   docker-compose exec backend npm run db:seed
+   ```
+
+4. Access the services:
+   - Backend API: `http://localhost:3001`
+   - Database: `localhost:5432`
+
+### Development Mode
+
+For development with hot reload:
+
+```bash
+docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+### Stop Services
+
+```bash
+docker-compose down
+```
+
+To remove volumes (⚠️ deletes database data):
+```bash
+docker-compose down -v
+```
 
 ## Development
 

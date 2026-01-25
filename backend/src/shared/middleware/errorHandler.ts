@@ -24,17 +24,14 @@ export const errorHandler = (
       stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
     });
 
-    return res.status(err.statusCode).json({
-      success: false,
-      error: err.message,
-    });
+    return res.status(err.statusCode).json({ error: err.message });
   }
 
   // Handle Prisma errors
   if (isPrismaError(err)) {
     const prismaError: PrismaError = err;
     let statusCode = 500;
-    let errorMessage = 'Database error';
+    let errorMessage: string;
 
     switch (prismaError.code) {
       case 'P2025':
@@ -104,9 +101,5 @@ export const errorHandler = (
     stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
   });
 
-  // Send error response
-  res.status(statusCode).json({
-    success: false,
-    error: errorMessage,
-  });
+  res.status(statusCode).json({ error: errorMessage });
 };

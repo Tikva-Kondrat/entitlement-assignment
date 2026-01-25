@@ -1,17 +1,36 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { entitlementsAPI, type Entitlement } from '@/lib/api';
+import { useState } from 'react';
 import Link from 'next/link';
+import type { EntitlementDto, EntitlementFeatureDto } from '@/modules/admin/api/types/dto';
+import {
+  useCreateEntitlement,
+  useDeleteEntitlement,
+  useGetAllEntitlements,
+  useUpdateEntitlement,
+} from '@/modules/admin/api/entitlements/entitlements.hooks';
 
 const FEATURES = ['premium_access', 'offline_mode', 'advanced_analytics'];
 
+function getFeatureIds(f?: string[] | EntitlementFeatureDto[]): string[] {
+  if (!f?.length) return [];
+  return typeof f[0] === 'string'
+    ? (f as string[])
+    : (f as EntitlementFeatureDto[]).map((x) => x.featureId);
+}
+
+const formatDate = (dateString: string) => new Date(dateString).toLocaleString();
+
+const isActive = (e: EntitlementDto) => {
+  const now = new Date();
+  const startsAt = new Date(e.startsAt);
+  const endsAt = new Date(e.endsAt);
+  return now >= startsAt && now < endsAt;
+};
+
 export default function EntitlementsPage() {
-  const [entitlements, setEntitlements] = useState<Entitlement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [editingEntitlement, setEditingEntitlement] = useState<Entitlement | null>(null);
+  const [editingEntitlement, setEditingEntitlement] = useState<EntitlementDto | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     startsAt: '',
@@ -19,85 +38,70 @@ export default function EntitlementsPage() {
     features: [] as string[],
   });
 
-  useEffect(() => {
-    loadEntitlements();
-  }, []);
+  const { data: entitlements = [], isLoading, isError, error } = useGetAllEntitlements();
+  const create = useCreateEntitlement();
+  const update = useUpdateEntitlement();
+  const remove = useDeleteEntitlement();
 
-  const loadEntitlements = async () => {
-    setLoading(true);
-    setError(null);
-    const response = await entitlementsAPI.getAll();
-    if (response.success && response.data) {
-      setEntitlements(response.data);
-    } else {
-      setError(response.error || 'Failed to load entitlements');
-    }
-    setLoading(false);
-  };
+  const mutationError = create.isError ? create.error : update.isError ? update.error : remove.isError ? remove.error : null;
+  const mutationPending = create.isPending || update.isPending || remove.isPending;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-
-    // Convert dates to ISO format
     const startsAtISO = new Date(formData.startsAt).toISOString();
     const endsAtISO = new Date(formData.endsAt).toISOString();
-
-    const response = editingEntitlement
-      ? await entitlementsAPI.update(editingEntitlement.id, {
-          name: formData.name || undefined,
-          startsAt: startsAtISO,
-          endsAt: endsAtISO,
-          features: formData.features,
-        })
-      : await entitlementsAPI.create({
-          name: formData.name || undefined,
-          startsAt: startsAtISO,
-          endsAt: endsAtISO,
-          features: formData.features,
-        });
-
-    if (response.success) {
-      setShowForm(false);
-      setEditingEntitlement(null);
-      setFormData({ name: '', startsAt: '', endsAt: '', features: [] });
-      loadEntitlements();
+    const payload = {
+      name: formData.name || undefined,
+      startsAt: startsAtISO,
+      endsAt: endsAtISO,
+      features: formData.features,
+    };
+    if (editingEntitlement) {
+      update.mutate(
+        { id: editingEntitlement.id, data: payload },
+        {
+          onSuccess: () => {
+            setShowForm(false);
+            setEditingEntitlement(null);
+            setFormData({ name: '', startsAt: '', endsAt: '', features: [] });
+          },
+        }
+      );
     } else {
-      setError(response.error || 'Operation failed');
+      create.mutate(payload, {
+        onSuccess: () => {
+          setShowForm(false);
+          setFormData({ name: '', startsAt: '', endsAt: '', features: [] });
+        },
+      });
     }
   };
 
-  const handleEdit = (entitlement: Entitlement) => {
+  const handleEdit = (entitlement: EntitlementDto) => {
     setEditingEntitlement(entitlement);
     const startDate = new Date(entitlement.startsAt).toISOString().slice(0, 16);
     const endDate = new Date(entitlement.endsAt).toISOString().slice(0, 16);
     setFormData({
-      name: entitlement.name || '',
+      name: entitlement.name ?? '',
       startsAt: startDate,
       endsAt: endDate,
-      features: entitlement.features,
+      features: getFeatureIds(entitlement.features),
     });
     setShowForm(true);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (!confirm('Are you sure you want to delete this entitlement?')) return;
-    
-    const response = await entitlementsAPI.delete(id);
-    if (response.success) {
-      loadEntitlements();
-    } else {
-      setError(response.error || 'Failed to delete entitlement');
-    }
+    remove.mutate(id);
   };
 
   const toggleFeature = (feature: string) => {
-    setFormData({
-      ...formData,
-      features: formData.features.includes(feature)
-        ? formData.features.filter((f) => f !== feature)
-        : [...formData.features, feature],
-    });
+    setFormData((p) => ({
+      ...p,
+      features: p.features.includes(feature)
+        ? p.features.filter((f) => f !== feature)
+        : [...p.features, feature],
+    }));
   };
 
   const handleCancel = () => {
@@ -106,155 +110,112 @@ export default function EntitlementsPage() {
     setFormData({ name: '', startsAt: '', endsAt: '', features: [] });
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString();
-  };
+  const displayError = (mutationError as { message?: string })?.message ?? (error as { message?: string })?.message;
 
-  const isActive = (entitlement: Entitlement) => {
-    const now = new Date();
-    const startsAt = new Date(entitlement.startsAt);
-    const endsAt = new Date(entitlement.endsAt);
-    return now >= startsAt && now < endsAt;
-  };
-
-  if (loading) return <div style={{ padding: '2rem' }}>Loading...</div>;
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl p-8">
+        <p className="text-gray-500">Loading...</p>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+    <div className="mx-auto max-w-4xl p-8">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Link href="/admin" style={{ color: '#0070f3', textDecoration: 'none', marginRight: '1rem' }}>
+          <Link href="/admin" className="mr-4 text-blue-600 no-underline hover:underline">
             ← Back to Dashboard
           </Link>
-          <h1>Entitlements Management</h1>
+          <h1 className="mt-2 text-2xl font-bold">Entitlements Management</h1>
         </div>
         <button
+          type="button"
           onClick={() => {
             setEditingEntitlement(null);
             setFormData({ name: '', startsAt: '', endsAt: '', features: [] });
             setShowForm(true);
           }}
-          style={{
-            padding: '0.75rem 1.5rem',
-            backgroundColor: '#0070f3',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-          }}
+          className="rounded bg-blue-600 px-6 py-3 text-white transition hover:bg-blue-700"
         >
           + Add Entitlement
         </button>
       </div>
 
-      {error && (
-        <div style={{
-          padding: '1rem',
-          backgroundColor: '#fee',
-          color: '#c00',
-          borderRadius: '4px',
-          marginBottom: '1rem',
-        }}>
-          {error}
-        </div>
+      {(isError || mutationError) && displayError && (
+        <div className="mb-4 rounded bg-red-100 p-4 text-red-700">{displayError}</div>
       )}
 
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          style={{
-            padding: '1.5rem',
-            border: '1px solid #ddd',
-            borderRadius: '8px',
-            marginBottom: '2rem',
-            backgroundColor: '#f9f9f9',
-          }}
+          className="mb-8 rounded-lg border border-gray-200 bg-gray-50 p-6"
         >
-          <h2>{editingEntitlement ? 'Edit Entitlement' : 'Create Entitlement'}</h2>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Name (optional):</label>
+          <h2 className="mb-4 text-lg font-semibold">
+            {editingEntitlement ? 'Edit Entitlement' : 'Create Entitlement'}
+          </h2>
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium">Name (optional)</label>
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-              }}
+              onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
+              className="w-full rounded border border-gray-300 px-3 py-2"
+              disabled={mutationPending}
             />
           </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Starts At:</label>
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium">Starts At</label>
             <input
               type="datetime-local"
               value={formData.startsAt}
-              onChange={(e) => setFormData({ ...formData, startsAt: e.target.value })}
+              onChange={(e) => setFormData((p) => ({ ...p, startsAt: e.target.value }))}
               required
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-              }}
+              className="w-full rounded border border-gray-300 px-3 py-2"
+              disabled={mutationPending}
             />
           </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Ends At:</label>
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium">Ends At</label>
             <input
               type="datetime-local"
               value={formData.endsAt}
-              onChange={(e) => setFormData({ ...formData, endsAt: e.target.value })}
+              onChange={(e) => setFormData((p) => ({ ...p, endsAt: e.target.value }))}
               required
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-              }}
+              className="w-full rounded border border-gray-300 px-3 py-2"
+              disabled={mutationPending}
             />
           </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Features:</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium">Features</label>
+            <div className="flex flex-col gap-2">
               {FEATURES.map((feature) => (
-                <label key={feature} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <label key={feature} className="flex cursor-pointer items-center gap-2">
                   <input
                     type="checkbox"
                     checked={formData.features.includes(feature)}
                     onChange={() => toggleFeature(feature)}
+                    disabled={mutationPending}
+                    className="rounded"
                   />
                   <span>{feature}</span>
                 </label>
               ))}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className="flex gap-2">
             <button
               type="submit"
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: '#0070f3',
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-              }}
+              className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-60"
+              disabled={mutationPending}
             >
               {editingEntitlement ? 'Update' : 'Create'}
             </button>
             <button
               type="button"
               onClick={handleCancel}
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: '#666',
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-              }}
+              className="rounded bg-gray-500 px-4 py-2 text-white disabled:opacity-60"
+              disabled={mutationPending}
             >
               Cancel
             </button>
@@ -262,100 +223,73 @@ export default function EntitlementsPage() {
         </form>
       )}
 
-      <div style={{
-        display: 'grid',
-        gap: '1rem',
-      }}>
-        {entitlements.map((entitlement) => (
-          <div
-            key={entitlement.id}
-            style={{
-              padding: '1.5rem',
-              border: '1px solid #ddd',
-              borderRadius: '8px',
-              backgroundColor: isActive(entitlement) ? '#f0f9ff' : '#fff',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '1rem' }}>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ margin: 0 }}>
-                  {entitlement.name || 'Unnamed Entitlement'}
-                  {isActive(entitlement) && (
-                    <span style={{
-                      marginLeft: '0.5rem',
-                      padding: '0.25rem 0.5rem',
-                      backgroundColor: '#10b981',
-                      color: 'white',
-                      borderRadius: '4px',
-                      fontSize: '0.75rem',
-                    }}>
-                      Active
-                    </span>
-                  )}
-                </h3>
-                <p style={{ margin: '0.5rem 0', color: '#666' }}>
-                  <strong>Starts:</strong> {formatDate(entitlement.startsAt)}
-                </p>
-                <p style={{ margin: '0.5rem 0', color: '#666' }}>
-                  <strong>Ends:</strong> {formatDate(entitlement.endsAt)}
-                </p>
-                <div style={{ marginTop: '0.5rem' }}>
-                  <strong>Features:</strong>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
-                    {entitlement.features.map((feature) => (
-                      <span
-                        key={feature}
-                        style={{
-                          padding: '0.25rem 0.5rem',
-                          backgroundColor: '#e0e0e0',
-                          borderRadius: '4px',
-                          fontSize: '0.875rem',
-                        }}
-                      >
-                        {feature}
+      <div className="grid gap-4">
+        {entitlements.map((entitlement) => {
+          const featureIds = getFeatureIds(entitlement.features);
+          return (
+            <div
+              key={entitlement.id}
+              className={`rounded-lg border p-6 ${
+                isActive(entitlement) ? 'border-sky-200 bg-sky-50' : 'border-gray-200 bg-white'
+              }`}
+            >
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+                    {entitlement.name ?? 'Unnamed Entitlement'}
+                    {isActive(entitlement) && (
+                      <span className="rounded bg-emerald-500 px-2 py-0.5 text-xs text-white">
+                        Active
                       </span>
-                    ))}
+                    )}
+                  </h3>
+                  <p className="mt-2 text-gray-600">
+                    <strong>Starts:</strong> {formatDate(entitlement.startsAt)}
+                  </p>
+                  <p className="mt-1 text-gray-600">
+                    <strong>Ends:</strong> {formatDate(entitlement.endsAt)}
+                  </p>
+                  <div className="mt-2">
+                    <strong>Features:</strong>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {featureIds.map((f) => (
+                        <span
+                          key={f}
+                          className="rounded bg-gray-200 px-2 py-0.5 text-sm"
+                        >
+                          {f}
+                        </span>
+                      ))}
+                    </div>
                   </div>
+                  <p className="mt-2 text-sm text-gray-400">
+                    Assigned to: {entitlement.userEntitlements?.length ?? 0} user(s)
+                  </p>
                 </div>
-                <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.875rem', color: '#999' }}>
-                  Assigned to: {entitlement.userEntitlements?.length || 0} user(s)
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  onClick={() => handleEdit(entitlement)}
-                  style={{
-                    padding: '0.5rem 1rem',
-                    backgroundColor: '#0070f3',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => handleDelete(entitlement.id)}
-                  style={{
-                    padding: '0.5rem 1rem',
-                    backgroundColor: '#dc3545',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Delete
-                </button>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(entitlement)}
+                    className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(entitlement.id)}
+                    className="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {entitlements.length === 0 && !loading && (
-        <p style={{ textAlign: 'center', color: '#666', marginTop: '2rem' }}>
+      {entitlements.length === 0 && !isLoading && (
+        <p className="mt-8 text-center text-gray-500">
           No entitlements found. Create your first entitlement!
         </p>
       )}

@@ -1,17 +1,17 @@
 import { Request, Response } from 'express';
-import {EntitlementService} from "../services";
+import { EntitlementService } from '../services';
 
 const entitlementService = new EntitlementService();
 
 export const getEntitlements = async (req: Request, res: Response) => {
   const entitlements = await entitlementService.getAllEntitlements();
-  res.json({ success: true, data: entitlements });
+  res.json(entitlements);
 };
 
 export const getEntitlementById = async (req: Request, res: Response) => {
   const { id } = req.params;
   const entitlement = await entitlementService.getEntitlementById(id);
-  res.json({ success: true, data: entitlement });
+  res.json(entitlement);
 };
 
 export const createEntitlement = async (req: Request, res: Response) => {
@@ -22,7 +22,7 @@ export const createEntitlement = async (req: Request, res: Response) => {
     endsAt,
     features,
   });
-  res.status(201).json({ success: true, data: entitlement });
+  res.status(201).json(entitlement);
 };
 
 export const updateEntitlement = async (req: Request, res: Response) => {
@@ -34,11 +34,11 @@ export const updateEntitlement = async (req: Request, res: Response) => {
     endsAt,
     features,
   });
-  res.json({ success: true, data: entitlement });
+  res.json(entitlement);
 };
 
 export const deleteEntitlement = async (req: Request, res: Response) => {
   const { id } = req.params;
   await entitlementService.deleteEntitlement(id);
-  res.json({ success: true, message: 'Entitlement deleted successfully' });
+  res.status(204).send();
 };

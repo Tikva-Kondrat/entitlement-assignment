@@ -1,66 +1,61 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { usersAPI, type User } from '@/lib/api';
+import { useState } from 'react';
 import Link from 'next/link';
+import type { UserDto } from '@/modules/admin/api/types/dto';
+import {
+  useCreateUser,
+  useDeleteUser,
+  useGetAllUsers,
+  useUpdateUser,
+} from '@/modules/admin/api/users/users.hooks';
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState<UserDto | null>(null);
   const [formData, setFormData] = useState({ email: '', name: '' });
 
-  useEffect(() => {
-    loadUsers();
-  }, []);
+  const { data, isLoading, isError, error } = useGetAllUsers();
+  const users = Array.isArray(data) ? data : [];
+  const create = useCreateUser();
+  const update = useUpdateUser();
+  const remove = useDeleteUser();
 
-  const loadUsers = async () => {
-    setLoading(true);
-    setError(null);
-    const response = await usersAPI.getAll();
-    if (response.success && response.data) {
-      setUsers(response.data);
-    } else {
-      setError(response.error || 'Failed to load users');
-    }
-    setLoading(false);
-  };
+  const mutationError = create.isError ? create.error : update.isError ? update.error : remove.isError ? remove.error : null;
+  const mutationPending = create.isPending || update.isPending || remove.isPending;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-
-    const response = editingUser
-      ? await usersAPI.update(editingUser.id, formData)
-      : await usersAPI.create(formData);
-
-    if (response.success) {
-      setShowForm(false);
-      setEditingUser(null);
-      setFormData({ email: '', name: '' });
-      loadUsers();
+    if (editingUser) {
+      update.mutate(
+        { id: editingUser.id, data: formData },
+        {
+          onSuccess: () => {
+            setShowForm(false);
+            setEditingUser(null);
+            setFormData({ email: '', name: '' });
+          },
+        }
+      );
     } else {
-      setError(response.error || 'Operation failed');
+      create.mutate(formData, {
+        onSuccess: () => {
+          setShowForm(false);
+          setFormData({ email: '', name: '' });
+        },
+      });
     }
   };
 
-  const handleEdit = (user: User) => {
+  const handleEdit = (user: UserDto) => {
     setEditingUser(user);
     setFormData({ email: user.email, name: user.name });
     setShowForm(true);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (!confirm('Are you sure you want to delete this user?')) return;
-    
-    const response = await usersAPI.delete(id);
-    if (response.success) {
-      loadUsers();
-    } else {
-      setError(response.error || 'Failed to delete user');
-    }
+    remove.mutate(id);
   };
 
   const handleCancel = () => {
@@ -69,115 +64,85 @@ export default function UsersPage() {
     setFormData({ email: '', name: '' });
   };
 
-  if (loading) return <div style={{ padding: '2rem' }}>Loading...</div>;
+  const displayError = (mutationError as { message?: string })?.message ?? (error as { message?: string })?.message;
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl p-8">
+        <p className="text-gray-500">Loading...</p>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+    <div className="mx-auto max-w-4xl p-8">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Link href="/admin" style={{ color: '#0070f3', textDecoration: 'none', marginRight: '1rem' }}>
+          <Link href="/admin" className="mr-4 text-blue-600 no-underline hover:underline">
             ← Back to Dashboard
           </Link>
-          <h1>Users Management</h1>
+          <h1 className="mt-2 text-2xl font-bold">Users Management</h1>
         </div>
         <button
+          type="button"
           onClick={() => {
             setEditingUser(null);
             setFormData({ email: '', name: '' });
             setShowForm(true);
           }}
-          style={{
-            padding: '0.75rem 1.5rem',
-            backgroundColor: '#0070f3',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-          }}
+          className="rounded bg-blue-600 px-6 py-3 text-white transition hover:bg-blue-700"
         >
           + Add User
         </button>
       </div>
 
-      {error && (
-        <div style={{
-          padding: '1rem',
-          backgroundColor: '#fee',
-          color: '#c00',
-          borderRadius: '4px',
-          marginBottom: '1rem',
-        }}>
-          {error}
-        </div>
+      {(isError || mutationError) && displayError && (
+        <div className="mb-4 rounded bg-red-100 p-4 text-red-700">{displayError}</div>
       )}
 
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          style={{
-            padding: '1.5rem',
-            border: '1px solid #ddd',
-            borderRadius: '8px',
-            marginBottom: '2rem',
-            backgroundColor: '#f9f9f9',
-          }}
+          className="mb-8 rounded-lg border border-gray-200 bg-gray-50 p-6"
         >
-          <h2>{editingUser ? 'Edit User' : 'Create User'}</h2>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Email:</label>
+          <h2 className="mb-4 text-lg font-semibold">
+            {editingUser ? 'Edit User' : 'Create User'}
+          </h2>
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium">Email</label>
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => setFormData((p) => ({ ...p, email: e.target.value }))}
               required
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-              }}
+              className="w-full rounded border border-gray-300 px-3 py-2"
+              disabled={mutationPending}
             />
           </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Name:</label>
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium">Name</label>
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
               required
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-              }}
+              className="w-full rounded border border-gray-300 px-3 py-2"
+              disabled={mutationPending}
             />
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className="flex gap-2">
             <button
               type="submit"
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: '#0070f3',
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-              }}
+              className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-60"
+              disabled={mutationPending}
             >
               {editingUser ? 'Update' : 'Create'}
             </button>
             <button
               type="button"
               onClick={handleCancel}
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: '#666',
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-              }}
+              className="rounded bg-gray-500 px-4 py-2 text-white disabled:opacity-60"
+              disabled={mutationPending}
             >
               Cancel
             </button>
@@ -185,53 +150,31 @@ export default function UsersPage() {
         </form>
       )}
 
-      <div style={{
-        display: 'grid',
-        gap: '1rem',
-      }}>
+      <div className="grid gap-4">
         {users.map((user) => (
           <div
             key={user.id}
-            style={{
-              padding: '1.5rem',
-              border: '1px solid #ddd',
-              borderRadius: '8px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
+            className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-white p-6"
           >
             <div>
-              <h3 style={{ margin: 0 }}>{user.name}</h3>
-              <p style={{ margin: '0.5rem 0 0 0', color: '#666' }}>{user.email}</p>
-              <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.875rem', color: '#999' }}>
-                Entitlements: {user.userEntitlements?.length || 0}
+              <h3 className="font-semibold">{user.name}</h3>
+              <p className="mt-1 text-gray-600">{user.email}</p>
+              <p className="mt-1 text-sm text-gray-400">
+                Entitlements: {user.userEntitlements?.length ?? 0}
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => handleEdit(user)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  backgroundColor: '#0070f3',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                }}
+                className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
               >
                 Edit
               </button>
               <button
+                type="button"
                 onClick={() => handleDelete(user.id)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  backgroundColor: '#dc3545',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                }}
+                className="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700"
               >
                 Delete
               </button>
@@ -240,10 +183,8 @@ export default function UsersPage() {
         ))}
       </div>
 
-      {users.length === 0 && !loading && (
-        <p style={{ textAlign: 'center', color: '#666', marginTop: '2rem' }}>
-          No users found. Create your first user!
-        </p>
+      {users.length === 0 && !isLoading && (
+        <p className="mt-8 text-center text-gray-500">No users found. Create your first user!</p>
       )}
     </div>
   );

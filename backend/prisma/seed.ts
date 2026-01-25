@@ -1,7 +1,7 @@
-import { PrismaClient } from '.prisma/client/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
-import { config } from 'dotenv';
+import {PrismaClient} from '@prisma/client';
+import {PrismaPg} from '@prisma/adapter-pg';
+import {Pool} from 'pg';
+import {config} from 'dotenv';
 
 config();
 
@@ -124,7 +124,7 @@ async function main() {
   // Create an expired entitlement for testing
   const expiredDate = new Date(now);
   expiredDate.setMonth(now.getMonth() - 1);
-  const expiredEntitlement = await prisma.entitlement.upsert({
+  const _expiredEntitlement = await prisma.entitlement.upsert({
     where: { id: 'expired-entitlement-1' },
     update: {},
     create: {

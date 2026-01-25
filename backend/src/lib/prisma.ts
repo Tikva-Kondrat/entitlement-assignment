@@ -1,7 +1,7 @@
-import { PrismaClient } from '.prisma/client/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
+import {PrismaPg} from '@prisma/adapter-pg';
+import {Pool} from 'pg';
 import dotenv from 'dotenv';
+import {PrismaClient} from "@prisma/client";
 
 // Load environment variables first
 dotenv.config();
@@ -38,7 +38,7 @@ pool.on('error', (err) => {
 const adapter = new PrismaPg(pool);
 
 // Create and export Prisma client instance
-export const prisma = new PrismaClient({ adapter });
+export const prisma = new PrismaClient({adapter});
 
 // Test connection on startup (optional, for debugging)
 if (process.env.NODE_ENV === 'development') {

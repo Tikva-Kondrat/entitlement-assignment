@@ -15,6 +15,36 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - entitlements-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: entitlements-backend
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://entitlements_user:entitlements_password@postgres:5432/entitlements_db
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - entitlements-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  entitlements-network:
+    driver: bridge
 
 volumes:
   postgres_data:
