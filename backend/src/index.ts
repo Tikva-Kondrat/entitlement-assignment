@@ -1,6 +1,9 @@
+import 'express-async-errors'; // Must be imported before routes to handle async errors
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import adminRoutes from './modules/admin/routes/admin.routes';
+import { errorHandler } from './shared';
 
 dotenv.config();
 
@@ -21,7 +24,14 @@ app.get('/api', (req: Request, res: Response) => {
   res.json({ message: 'Welcome to Entitlements API' });
 });
 
+// Admin routes
+app.use('/api', adminRoutes);
+
+// Global error handler (must be after all routes)
+app.use(errorHandler);
+
 // Start server
 app.listen(PORT, () => {
   console.log(`🚀 Server is running on http://localhost:${PORT}`);
+  console.log(`📋 Admin API: http://localhost:${PORT}/api/admin`);
 });

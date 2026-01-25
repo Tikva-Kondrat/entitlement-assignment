@@ -34,5 +34,5 @@ npm start
 
 Copy `.env.example` to `.env` and configure:
 
-- `PORT` - Server port (default: 3001)
+- `PORT` - Server port (default: 3000)
 - `NODE_ENV` - Environment (development/production)

@@ -14,13 +14,38 @@ const prisma = new PrismaClient({ adapter });
 
 // Feature IDs that we'll use throughout the system
 const FEATURES = {
-  PREMIUM_ACCESS: 'premium_access',
   OFFLINE_MODE: 'offline_mode',
-  ADVANCED_ANALYTICS: 'advanced_analytics',
+  BASIC_ANALYTICS: 'basic_analytics',
+  CUSTOM_THEMES: 'custom_themes',
+  PREMIUM_ACCESS: 'premium_access', // Premium
+  ADVANCED_ANALYTICS: 'advanced_analytics', // Premium
+  PRIORITY_SUPPORT: 'priority_support',
+  API_ACCESS: 'api_access',
 } as const;
 
 async function main() {
   console.log('🌱 Seeding database...');
+
+  // Create features
+  const features = [
+    { id: FEATURES.OFFLINE_MODE, isPremium: false },
+    { id: FEATURES.BASIC_ANALYTICS, isPremium: false },
+    { id: FEATURES.CUSTOM_THEMES, isPremium: false },
+    { id: FEATURES.PREMIUM_ACCESS, isPremium: true },
+    { id: FEATURES.ADVANCED_ANALYTICS, isPremium: true },
+    { id: FEATURES.PRIORITY_SUPPORT, isPremium: false },
+    { id: FEATURES.API_ACCESS, isPremium: false },
+  ];
+
+  for (const feature of features) {
+    await prisma.feature.upsert({
+      where: { id: feature.id },
+      update: {},
+      create: feature,
+    });
+  }
+
+  console.log('✅ Created features');
 
   // Create sample users
   const user1 = await prisma.user.upsert({
@@ -68,11 +93,16 @@ async function main() {
       name: 'Premium Subscription',
       startsAt: now,
       endsAt: oneYearFromNow,
-      features: [
-        FEATURES.PREMIUM_ACCESS,
-        FEATURES.OFFLINE_MODE,
-        FEATURES.ADVANCED_ANALYTICS,
-      ],
+      hasPremiumFeatures: true,
+      features: {
+        create: [
+          { featureId: FEATURES.PREMIUM_ACCESS },
+          { featureId: FEATURES.OFFLINE_MODE },
+          { featureId: FEATURES.ADVANCED_ANALYTICS },
+          { featureId: FEATURES.CUSTOM_THEMES },
+          { featureId: FEATURES.PRIORITY_SUPPORT },
+        ],
+      },
     },
   });
 
@@ -84,7 +114,10 @@ async function main() {
       name: 'Basic Features',
       startsAt: now,
       endsAt: sixMonthsFromNow,
-      features: [FEATURES.OFFLINE_MODE],
+      hasPremiumFeatures: false,
+      features: {
+        create: [{ featureId: FEATURES.OFFLINE_MODE }],
+      },
     },
   });
 
@@ -99,7 +132,10 @@ async function main() {
       name: 'Expired Premium',
       startsAt: expiredDate,
       endsAt: new Date(expiredDate.getTime() + 30 * 24 * 60 * 60 * 1000), // 30 days later
-      features: [FEATURES.PREMIUM_ACCESS],
+      hasPremiumFeatures: true,
+      features: {
+        create: [{ featureId: FEATURES.PREMIUM_ACCESS }],
+      },
     },
   });
 
@@ -172,7 +208,10 @@ async function main() {
       name: 'Group Premium Features',
       startsAt: now,
       endsAt: oneYearFromNow,
-      features: [FEATURES.ADVANCED_ANALYTICS],
+      hasPremiumFeatures: true,
+      features: {
+        create: [{ featureId: FEATURES.ADVANCED_ANALYTICS }],
+      },
     },
   });
 
