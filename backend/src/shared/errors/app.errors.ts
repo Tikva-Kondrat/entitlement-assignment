@@ -38,20 +38,6 @@ export class ConflictError extends AppError {
   }
 }
 
-export class InternalServerError extends AppError {
-  constructor(message: string = 'Internal server error') {
-    super(message, 500);
-    this.name = 'InternalServerError';
-  }
-}
-
-export class ValidationError extends BadRequestError {
-  constructor(message: string = 'Validation error') {
-    super(message);
-    this.name = 'ValidationError';
-  }
-}
-
 // --------------------------------------------------------------------------
 //  according to the task assignment no authentication is required
 // --------------------------------------------------------------------------

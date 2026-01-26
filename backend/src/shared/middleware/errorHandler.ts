@@ -3,103 +3,80 @@ import { AppError } from '../errors';
 import { isPrismaError, PrismaError } from '../types/prisma.types';
 
 /**
+ * Error response format
+ */
+interface ErrorResponse {
+  error: string;
+}
+
+/**
+ * Log error information for debugging
+ */
+function logError(err: Error, req: Request, statusCode: number, additionalInfo?: Record<string, unknown>) {
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  
+  console.error('Error:', {
+    name: err.name,
+    message: err.message,
+    statusCode,
+    path: req.path,
+    method: req.method,
+    ...additionalInfo,
+    ...(isDevelopment && { stack: err.stack }),
+  });
+}
+
+/**
+ * Map Prisma error codes to HTTP status codes and user-friendly messages
+ */
+function handlePrismaError(prismaError: PrismaError): { statusCode: number; message: string } {
+  switch (prismaError.code) {
+    case 'P2025':
+      return { statusCode: 404, message: 'Record not found' };
+    case 'P2002':
+      return { statusCode: 409, message: 'A record with this value already exists' };
+    case 'P2003':
+      return { statusCode: 400, message: 'Invalid reference to related record' };
+    default:
+      return { statusCode: 500, message: prismaError.message || 'Database error' };
+  }
+}
+
+/**
  * Global error handling middleware
  * Handles all errors thrown in async route handlers
+ * Must be registered after all routes
  */
 export const errorHandler = (
   err: Error,
   req: Request,
   res: Response,
-  _next: NextFunction
-) => {
-  // If error is an instance of AppError, use its statusCode
+  next: NextFunction
+): void => {
+  // Handle AppError instances (custom application errors)
   if (err instanceof AppError) {
-    // Log error for debugging (in production, use a proper logger)
-    console.error('Error:', {
-      name: err.name,
-      message: err.message,
-      statusCode: err.statusCode,
-      path: req.path,
-      method: req.method,
-      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
-    });
-
-    return res.status(err.statusCode).json({ error: err.message });
+    logError(err, req, err.statusCode);
+    const response: ErrorResponse = { error: err.message };
+    res.status(err.statusCode).json(response);
+    return;
   }
 
   // Handle Prisma errors
   if (isPrismaError(err)) {
-    const prismaError: PrismaError = err;
-    let statusCode = 500;
-    let errorMessage: string;
-
-    switch (prismaError.code) {
-      case 'P2025':
-        // Record not found
-        statusCode = 404;
-        errorMessage = 'Record not found';
-        break;
-      case 'P2002':
-        // Unique constraint violation
-        statusCode = 409;
-        errorMessage = 'A record with this value already exists';
-        break;
-      case 'P2003':
-        // Foreign key constraint violation
-        statusCode = 400;
-        errorMessage = 'Invalid reference to related record';
-        break;
-      default:
-        errorMessage = prismaError.message || 'Database error';
-    }
-
-    console.error('Prisma Error:', {
-      code: prismaError.code,
-      message: errorMessage,
-      statusCode,
-      path: req.path,
-      method: req.method,
-      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
-    });
-
-    return res.status(statusCode).json({
-      success: false,
-      error: errorMessage,
-    });
+    const { statusCode, message } = handlePrismaError(err);
+    logError(err, req, statusCode, { code: err.code });
+    const response: ErrorResponse = { error: message };
+    res.status(statusCode).json(response);
+    return;
   }
 
-  // Fallback for non-AppError instances (backward compatibility)
-  let statusCode = 500;
-  const errorMessage = err.message || 'Internal server error';
-
-  // Map error messages to HTTP status codes based on existing patterns
-  if (err.message === 'User not found' || err.message === 'Entitlement not found') {
-    statusCode = 404;
-  } else if (
-    err.message === 'Email already exists' ||
-    err.message.includes('already exists')
-  ) {
-    statusCode = 409;
-  } else if (
-    err.message === 'Email and name are required' ||
-    err.message.includes('required') ||
-    err.message.includes('Invalid') ||
-    err.message.includes('must be after') ||
-    err.message.includes('At least one feature') ||
-    err.message.includes('At least one userId') ||
-    err.message.includes('must be an array')
-  ) {
-    statusCode = 400;
-  }
-
-  // Log error for debugging (in production, use a proper logger)
-  console.error('Error:', {
-    message: errorMessage,
-    statusCode,
-    path: req.path,
-    method: req.method,
-    stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
-  });
-
-  res.status(statusCode).json({ error: errorMessage });
+  // Handle unexpected errors (should not happen if all errors are properly wrapped)
+  const statusCode = 500;
+  const message = err.message || 'Internal server error';
+  logError(err, req, statusCode);
+  const response: ErrorResponse = { error: message };
+  res.status(statusCode).json(response);
+  
+  // Call next to ensure Express knows error was handled
+  next();
 };

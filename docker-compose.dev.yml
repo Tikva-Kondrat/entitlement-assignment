@@ -8,8 +8,8 @@ services:
       dockerfile: Dockerfile
       target: builder
     environment:
-      NODE_ENV: development
-      DATABASE_URL: postgresql://entitlements_user:entitlements_password@postgres:5432/entitlements_db
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL}
     volumes:
       - ./backend/src:/app/src
       - ./backend/prisma:/app/prisma

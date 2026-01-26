@@ -3,6 +3,7 @@ import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import adminRoutes from './modules/admin/routes/admin.routes';
+import mobileRoutes from './modules/mobile/routes/mobile.routes';
 import { errorHandler } from './shared';
 
 dotenv.config();
@@ -27,6 +28,9 @@ app.get('/api', (req: Request, res: Response) => {
 // Admin routes
 app.use('/api', adminRoutes);
 
+// Mobile routes
+app.use('/api/mobile', mobileRoutes);
+
 // Global error handler (must be after all routes)
 app.use(errorHandler);
 
@@ -34,4 +38,5 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`🚀 Server is running on http://localhost:${PORT}`);
   console.log(`📋 Admin API: http://localhost:${PORT}/api/admin`);
+  console.log(`📱 Mobile API: http://localhost:${PORT}/api/mobile/entitlements/:userId`);
 });

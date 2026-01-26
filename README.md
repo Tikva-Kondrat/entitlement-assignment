@@ -29,10 +29,14 @@ entitlements/
    docker-compose up -d
    ```
 
-   This will start a PostgreSQL container on port `5432` with:
-   - Database: `entitlements_db`
-   - User: `entitlements_user`
-   - Password: `entitlements_password`
+   This will start a PostgreSQL container with configuration from `.env` file.
+   
+   **Important**: Copy `.env.example` to `.env` and configure your credentials:
+   ```bash
+   cp .env.example .env
+   ```
+   
+   Then edit `.env` and set your database credentials.
 
 2. The database will be automatically created when the container starts.
 
@@ -48,10 +52,12 @@ entitlements/
    npm install
    ```
 
-3. The `.env` file is already configured with the database connection string:
+3. Copy `.example.env` to `.env` and configure the database connection:
+   ```bash
+   cp .example.env .env
    ```
-   DATABASE_URL=postgresql://entitlements_user:entitlements_password@localhost:5432/entitlements_db
-   ```
+   
+   Edit `.env` and set your `DATABASE_URL` and other configuration values.
 
 4. Run database migrations:
    ```bash
@@ -73,7 +79,7 @@ entitlements/
    npm run dev
    ```
 
-The backend API will be available at `http://localhost:3001`
+The backend API will be available at the port specified in your `.env` file (default: `http://localhost:4000`)
 
 ### Frontend Setup
 
@@ -116,8 +122,8 @@ You can run the entire stack using Docker Compose:
    ```
 
 4. Access the services:
-   - Backend API: `http://localhost:3001`
-   - Database: `localhost:5432`
+   - Backend API: `http://localhost:${BACKEND_PORT:-4000}` (configure in `.env`)
+   - Database: `localhost:${POSTGRES_PORT:-5432}` (configure in `.env`)
 
 ### Development Mode
 
@@ -140,7 +146,7 @@ docker-compose down -v
 
 ## Development
 
-Both servers can run simultaneously. The frontend can make API calls to the backend at `http://localhost:3001`.
+Both servers can run simultaneously. The frontend can make API calls to the backend at the URL configured in `NEXT_PUBLIC_API_BASE_URL` (default: `http://localhost:4000/api`).
 
 ## Scripts
 
