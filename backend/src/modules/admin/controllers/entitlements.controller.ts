@@ -42,3 +42,9 @@ export const deleteEntitlement = async (req: Request, res: Response) => {
   await entitlementService.deleteEntitlement(id);
   res.status(204).send();
 };
+
+export const getEntitlementUsers = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const users = await entitlementService.getEntitlementUsers(id);
+  res.json(users);
+};

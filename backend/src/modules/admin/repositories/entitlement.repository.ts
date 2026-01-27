@@ -2,33 +2,69 @@ import { prisma } from '../../../lib/prisma';
 import { Prisma } from '@prisma/client';
 
 export class EntitlementRepository {
-  async findAll(includeUsers = true) {
+  async findAll() {
     return prisma.entitlement.findMany({
       orderBy: { createdAt: 'desc' },
-      include: includeUsers
-        ? {
-            userEntitlements: {
-              include: {
-                user: true,
+      select: {
+        id: true,
+        name: true,
+        startsAt: true,
+        endsAt: true,
+        hasPremiumFeatures: true,
+        createdAt: true,
+        updatedAt: true,
+        features: {
+          select: {
+            featureId: true,
+            feature: {
+              select: {
+                id: true,
+                isPremium: true,
               },
             },
-          }
-        : undefined,
+          },
+        },
+        _count: {
+          select: {
+            userEntitlements: true,
+          },
+        },
+      },
     });
   }
 
-  async findById(id: string, includeUsers = true) {
+  async findById(id: string) {
     return prisma.entitlement.findUnique({
       where: { id },
-      include: includeUsers
-        ? {
-            userEntitlements: {
-              include: {
-                user: true,
+      include: {
+        features: {
+          select: {
+            featureId: true,
+            feature: {
+              select: {
+                id: true,
+                isPremium: true,
               },
             },
-          }
-        : undefined,
+          },
+        },
+      },
+    });
+  }
+
+  async findUsersByEntitlementId(entitlementId: string) {
+    return prisma.userEntitlement.findMany({
+      where: { entitlementId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
     });
   }
 

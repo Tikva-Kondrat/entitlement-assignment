@@ -1,6 +1,7 @@
 import { EntitlementRepository } from '../repositories';
 import { Prisma } from '@prisma/client';
 import { NotFoundError, BadRequestError } from '../../../shared';
+import {prisma} from "../../../lib/prisma";
 
 export class EntitlementService {
   private entitlementRepository: EntitlementRepository;
@@ -20,6 +21,27 @@ export class EntitlementService {
     }
     return entitlement;
   }
+
+  async getEntitlementUsers(id: string) {
+    const entitlement = await prisma.entitlement.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userEntitlements: {
+          select: {
+            user: true,
+          },
+        },
+      },
+    });
+
+    if (!entitlement) {
+      throw new NotFoundError('Entitlement not found');
+    }
+
+    return entitlement.userEntitlements.map((ue) => ue.user);
+  }
+
 
   async createEntitlement(data: {
     name?: string;

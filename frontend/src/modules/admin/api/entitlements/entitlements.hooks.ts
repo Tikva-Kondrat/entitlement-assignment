@@ -7,12 +7,14 @@ import type {
   CreateEntitlementDto,
   EntitlementDto,
   UpdateEntitlementDto,
+  UserDto,
 } from '@/modules/admin/api/types/dto';
 import {
   createEntitlement,
   deleteEntitlement,
   getAllEntitlements,
   getEntitlementById,
+  getEntitlementUsers,
   updateEntitlement,
 } from '@/modules/admin/api/entitlements/entitlements.api';
 
@@ -61,5 +63,13 @@ export function useDeleteEntitlement() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ENTITLEMENTS_KEY }).then();
     },
+  });
+}
+
+export function useGetEntitlementUsers(id: string) {
+  return useQuery<UserDto[]>({
+    queryKey: [...ENTITLEMENTS_KEY, id, 'users'],
+    queryFn: () => getEntitlementUsers(id),
+    enabled: !!id,
   });
 }

@@ -1,19 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
-import type { UserDto, UserEntitlementDto } from '@/modules/admin/api/types/dto';
+import { useState, useEffect } from 'react';
+import type { UserDto, EntitlementDto } from '@/modules/admin/api/types/dto';
 import { useGetAllUsers } from '@/modules/admin/api/users/users.hooks';
-import { useGetAllEntitlements } from '@/modules/admin/api/entitlements/entitlements.hooks';
+import { useGetAllEntitlements, useGetEntitlementUsers } from '@/modules/admin/api/entitlements/entitlements.hooks';
 import { useAssign, useUnassign } from '@/modules/admin/api/assignments/assignments.hooks';
-
-function getAssignedUserIds(
-  entitlementId: string,
-  entitlements: { id: string; userEntitlements?: UserEntitlementDto[] }[]
-): string[] {
-  const e = entitlements.find((x) => x.id === entitlementId);
-  return e?.userEntitlements?.map((ue) => ue.userId) ?? [];
-}
 
 export default function AssignmentsPage() {
   const [viewMode, setViewMode] = useState<'assign' | 'unassign'>('assign');
@@ -70,38 +61,50 @@ export default function AssignmentsPage() {
     setViewMode(mode);
     setSelectedUsers([]);
     setSuccessMessage(null);
+    // Selection will be updated by useEffect when entitlement users load
   };
+
+  const {
+    data: selectedEntitlementUsers = [],
+    isLoading: isLoadingEntitlementUsers,
+  } = useGetEntitlementUsers(selectedEntitlement);
 
   const onEntitlementChange = (entitlementId: string) => {
     setSelectedEntitlement(entitlementId);
     if (viewMode === 'unassign' && entitlementId) {
-      setSelectedUsers(getAssignedUserIds(entitlementId, entitlements));
+      // Will be updated when selectedEntitlementUsers loads
     } else {
       setSelectedUsers([]);
     }
   };
 
-  const assignedIds = selectedEntitlement
-    ? getAssignedUserIds(selectedEntitlement, entitlements)
-    : [];
+  // Update selected users when entitlement users load
+  useEffect(() => {
+    if (selectedEntitlement && selectedEntitlementUsers.length > 0) {
+      if (viewMode === 'unassign') {
+        // In unassign mode, pre-select users who have the entitlement
+        setSelectedUsers(selectedEntitlementUsers.map((u) => u.id));
+      } else if (viewMode === 'assign') {
+        // In assign mode, pre-select users who already have the entitlement (for visual indication)
+        // They will be disabled but checked to show they already have it
+        setSelectedUsers(selectedEntitlementUsers.map((u) => u.id));
+      }
+    } else if (!selectedEntitlement) {
+      // Clear selection when no entitlement is selected
+      setSelectedUsers([]);
+    }
+  }, [viewMode, selectedEntitlement, selectedEntitlementUsers]);
+
+  const assignedIds = selectedEntitlementUsers.map((u) => u.id);
   const displayError = (mutationError as { message?: string })?.message;
 
   if (isLoading) {
-    return (
-      <div className="mx-auto max-w-4xl p-8">
-        <p className="text-gray-500">Loading...</p>
-      </div>
-    );
+    return <p className="text-gray-500">Loading...</p>;
   }
 
   return (
-    <div className="mx-auto max-w-4xl p-8">
-      <div className="mb-8">
-        <Link href="/admin" className="mr-4 text-blue-600 no-underline hover:underline">
-          ← Back to Dashboard
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">Assignments Management</h1>
-      </div>
+    <>
+      <h1 className="mb-8 text-2xl font-bold">Assignments Management</h1>
 
       <div className="mb-8 flex gap-4">
         <button
@@ -140,7 +143,7 @@ export default function AssignmentsPage() {
         className="mb-8 rounded-lg border border-gray-200 bg-gray-50 p-6"
       >
         <h2 className="mb-6 text-lg font-semibold">
-          {viewMode === 'assign' ? 'Assign Entitlement to Users' : 'Unassign Entitlement from Users'}
+          {viewMode === 'assign' ? 'Assign Entitlement to UsersPage' : 'Unassign Entitlement from UsersPage'}
         </h2>
 
         <div className="mb-6">
@@ -153,19 +156,24 @@ export default function AssignmentsPage() {
           >
             <option value="">-- Select Entitlement --</option>
             {entitlements.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name ?? 'Unnamed'} ({e.userEntitlements?.length ?? 0} users)
-              </option>
+              <EntitlementOption key={e.id} entitlement={e} />
             ))}
           </select>
         </div>
 
         <div className="mb-6">
           <label className="mb-2 block text-sm font-bold">Select Users</label>
+          {isLoadingEntitlementUsers && selectedEntitlement && (
+            <p className="mb-2 text-sm text-gray-500">Loading users for selected entitlement...</p>
+          )}
           <div className="max-h-[300px] overflow-y-auto rounded border border-gray-200 bg-white p-4">
             {users.map((user: UserDto) => {
               const isAssigned = assignedIds.includes(user.id);
-              const isDisabled = viewMode === 'unassign' && !isAssigned;
+              const isDisabled =
+                (viewMode === 'unassign' && !isAssigned) || (viewMode === 'assign' && isAssigned);
+              // In assign mode, users with entitlement should be checked (pre-selected) but disabled
+              // In unassign mode, users with entitlement should be checked and enabled
+              const isChecked = selectedUsers.includes(user.id) || (viewMode === 'assign' && isAssigned);
               return (
                 <label
                   key={user.id}
@@ -175,7 +183,7 @@ export default function AssignmentsPage() {
                 >
                   <input
                     type="checkbox"
-                    checked={selectedUsers.includes(user.id)}
+                    checked={isChecked}
                     onChange={() => !isDisabled && toggleUser(user.id)}
                     disabled={isDisabled}
                     className="rounded"
@@ -209,36 +217,37 @@ export default function AssignmentsPage() {
       <div>
         <h2 className="mb-4 text-lg font-semibold">Current Assignments Overview</h2>
         <div className="grid gap-4">
-          {entitlements.map((entitlement) => {
-            const assigned = entitlement.userEntitlements ?? [];
-            return (
-              <div
-                key={entitlement.id}
-                className="rounded-lg border border-gray-200 bg-white p-6"
-              >
-                <h3 className="mb-4 font-semibold">{entitlement.name ?? 'Unnamed Entitlement'}</h3>
-                <p className="mb-2 text-gray-600">
-                  <strong>Assigned to {assigned.length} user(s):</strong>
-                </p>
-                {assigned.length > 0 ? (
-                  <ul className="list-inside list-disc space-y-1 pl-5">
-                    {assigned.map((ue: UserEntitlementDto) => {
-                      const u = ue.user ?? users.find((x: UserDto) => x.id === ue.userId);
-                      return (
-                        <li key={ue.id}>
-                          {u ? `${u.name} (${u.email})` : 'Unknown user'}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="italic text-gray-400">No users assigned</p>
-                )}
-              </div>
-            );
-          })}
+          {entitlements.map((entitlement) => (
+            <EntitlementUsersCard key={entitlement.id} entitlement={entitlement} />
+          ))}
         </div>
       </div>
+    </>
+  );
+}
+
+function EntitlementOption({ entitlement }: { entitlement: EntitlementDto }) {
+  const userCount = entitlement._count?.userEntitlements ?? 0;
+  return (
+    <option value={entitlement.id}>
+      {entitlement.name ?? 'Unnamed'} ({userCount} users)
+    </option>
+  );
+}
+
+function EntitlementUsersCard({
+  entitlement,
+}: {
+  entitlement: EntitlementDto;
+}) {
+  const userCount = entitlement._count?.userEntitlements ?? 0;
+
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-6">
+      <h3 className="mb-4 font-semibold">{entitlement.name ?? 'Unnamed Entitlement'}</h3>
+      <p className="mb-2 text-gray-600">
+        <strong>Assigned to {userCount} user(s)</strong>
+      </p>
     </div>
   );
 }

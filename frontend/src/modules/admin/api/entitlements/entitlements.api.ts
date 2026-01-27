@@ -2,6 +2,7 @@ import type {
   CreateEntitlementDto,
   EntitlementDto,
   UpdateEntitlementDto,
+  UserDto,
 } from '@/modules/admin/api/types/dto';
 import { apiClient } from '@/shared/api/apiClient';
 
@@ -24,3 +25,6 @@ export const updateEntitlement = (
 
 export const deleteEntitlement = (id: string): Promise<void> =>
   apiClient<void>(`${BASE}/${id}`, { method: 'DELETE' });
+
+export const getEntitlementUsers = (id: string): Promise<UserDto[]> =>
+  apiClient<UserDto[]>(`${BASE}/${id}/users`);

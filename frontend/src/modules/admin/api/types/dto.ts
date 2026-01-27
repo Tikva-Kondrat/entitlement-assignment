@@ -23,6 +23,8 @@ export interface PaginatedResponse<T> {
 export interface FeatureDto {
   id: string;
   isPremium: boolean;
+  createdAt: string;
+  entitlements?: Array<{ entitlementId: string }>;
 }
 
 /* ---------- Entitlement ↔ Feature (M:N) ---------- */
@@ -30,6 +32,10 @@ export interface FeatureDto {
 export interface EntitlementFeatureDto {
   entitlementId: string;
   featureId: string;
+  feature?: {
+    id: string;
+    isPremium: boolean;
+  };
 }
 
 /* ---------- User (Prisma model) ---------- */
@@ -53,9 +59,18 @@ export interface EntitlementDto {
   hasPremiumFeatures: boolean;
   createdAt: string;
   updatedAt: string;
-  /** Relation: either feature IDs (string[]) or join rows. Backend may omit. */
-  features?: string[] | EntitlementFeatureDto[];
-  userEntitlements?: UserEntitlementDto[];
+  /** Features relation with feature details */
+  features?: Array<{
+    featureId: string;
+    feature: {
+      id: string;
+      isPremium: boolean;
+    };
+  }>;
+  /** Count of related entities */
+  _count?: {
+    userEntitlements: number;
+  };
 }
 
 /* ---------- User ↔ Entitlement (M:N) ---------- */
@@ -114,3 +129,8 @@ export interface AssignDto {
 
 /** Same as AssignDto; used for unassign request body. */
 export type UnassignDto = AssignDto;
+
+export interface CreateFeatureDto {
+  id: string;
+  isPremium?: boolean;
+}

@@ -176,10 +176,10 @@ async function main() {
 
   // Create a sample group (bonus feature)
   const premiumGroup = await prisma.group.upsert({
-    where: { name: 'Premium Users' },
+    where: { name: 'Premium UsersPage' },
     update: {},
     create: {
-      name: 'Premium Users',
+      name: 'Premium UsersPage',
       description: 'Group for premium tier users',
     },
   });
