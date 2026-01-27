@@ -7,6 +7,7 @@ import {
   getEntitlementUsers,
   updateEntitlement,
 } from '@/modules/admin/api/entitlements/entitlements.api';
+import {USERS_KEY} from "@/modules/admin/api/users/users.hooks";
 
 export const ENTITLEMENTS_KEY = ['entitlements'] as const;
 
@@ -16,13 +17,6 @@ export function useGetAllEntitlements() {
     queryFn: () => getAllEntitlements(),
   });
 }
-//
-// export function useGetEntitlementById(id: string) {
-//   return useQuery<EntitlementDto>({
-//     queryKey: [...ENTITLEMENTS_KEY, id],
-//     queryFn: () => getEntitlementById(id),
-//   });
-// }
 
 export function useCreateEntitlement() {
   const qc = useQueryClient();
@@ -30,6 +24,7 @@ export function useCreateEntitlement() {
     mutationFn: (data: CreateEntitlementDto) => createEntitlement(data),
     onSuccess: () => {
       qc.invalidateQueries({queryKey: ENTITLEMENTS_KEY}).then();
+      qc.invalidateQueries({ queryKey: USERS_KEY }).then();
     },
   });
 }
@@ -41,7 +36,7 @@ export function useUpdateEntitlement() {
       updateEntitlement(id, data),
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: ENTITLEMENTS_KEY }).then();
-      qc.invalidateQueries({ queryKey: [...ENTITLEMENTS_KEY, id] }).then();
+      qc.invalidateQueries({ queryKey: USERS_KEY }).then();
     },
   });
 }

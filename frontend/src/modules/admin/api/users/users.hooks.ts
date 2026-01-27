@@ -2,7 +2,7 @@ import {useMutation, useQuery, useQueryClient,} from '@tanstack/react-query';
 import type {CreateUserDto, UpdateUserDto, UserDto} from '@/modules/admin/api/types/dto';
 import {createUser, deleteUser, getAllUsers, getUserById, updateUser,} from '@/modules/admin/api/users/users.api';
 
-const USERS_KEY = ['admin', 'users'] as const;
+export const USERS_KEY = ['admin', 'users'] as const;
 
 export function useGetAllUsers() {
   return useQuery<UserDto[]>({

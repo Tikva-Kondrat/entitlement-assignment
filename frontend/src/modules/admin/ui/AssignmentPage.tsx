@@ -116,11 +116,11 @@ export default function AssignmentsPage() {
     <>
       <h1 className="mb-8 text-2xl font-bold">Assignments Management</h1>
 
-      <div className="mb-8 flex gap-4">
+      <div className="mt-3 flex gap-4">
         <button
           type="button"
           onClick={() => switchView('assign')}
-          className={`rounded px-6 py-3 transition ${
+          className={`rounded px-6 py-3 transition mt-2 ${
             viewMode === 'assign'
               ? 'bg-blue-600 text-white hover:bg-blue-700'
               : 'bg-gray-200 text-gray-700 hover:bg-gray-300'

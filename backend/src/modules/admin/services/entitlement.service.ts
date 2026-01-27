@@ -1,6 +1,6 @@
 import {EntitlementRepository} from '../repositories';
 import {Prisma} from '@prisma/client';
-import {BadRequestError, NotFoundError} from '../../../shared';
+import {BadRequestError, NotFoundError, validators} from '../../../shared';
 import {prisma} from '../../../lib/prisma';
 import {CreateEntitlementDto, UpdateEntitlementDto} from '../dto';
 
@@ -50,39 +50,26 @@ export class EntitlementService {
       throw new BadRequestError('startsAt, endsAt, and features (array) are required');
     }
 
-    const startDate = new Date(data.startsAt);
-    const endDate = new Date(data.endsAt);
-
-    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+    if (!validators.isDate(data.startsAt) || !validators.isDate(data.endsAt)) {
       throw new BadRequestError('Invalid date format. Use ISO 8601 format');
     }
 
-    if (endDate <= startDate) {
+    if (!validators.isValidDateRange(data.startsAt, data.endsAt)) {
       throw new BadRequestError('endsAt must be after startsAt');
     }
+
+    const startDate = new Date(data.startsAt);
+    const endDate = new Date(data.endsAt);
 
     if (data.features.length === 0) {
       throw new BadRequestError('At least one feature is required');
     }
 
-    // Check if all features exist and determine if any are premium
-    const features = await Promise.all(
-      data.features.map(async (featureId) => {
-        const feature = await this.entitlementRepository.findFeatureById(featureId);
-        if (!feature) {
-          throw new NotFoundError(`Feature '${featureId}' not found`);
-        }
-        return feature;
-      })
-    );
-
-    const hasPremiumFeatures = features.some((f) => f.isPremium);
-
     const createData: Prisma.EntitlementCreateInput = {
       name: data.name || undefined,
       startsAt: startDate,
       endsAt: endDate,
-      hasPremiumFeatures,
+    //  hasPremiumFeatures,
       features: {
         create: data.features.map((featureId) => ({ featureId })),
       },
@@ -101,55 +88,55 @@ export class EntitlementService {
       throw new NotFoundError('Entitlement not found');
     }
 
+    // Get existing entitlement to validate date ranges
+    const existing = await this.entitlementRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Entitlement not found');
+    }
+
     const updateData: Prisma.EntitlementUpdateInput = {};
 
     if (data.name !== undefined) updateData.name = data.name;
+    
+    // Validate and update dates
+    let newStartsAt = existing.startsAt;
+    let newEndsAt = existing.endsAt;
+    
     if (data.startsAt !== undefined) {
-      const startDate = new Date(data.startsAt);
-      if (isNaN(startDate.getTime())) {
+      if (!validators.isDate(data.startsAt)) {
         throw new BadRequestError('Invalid startsAt date format');
       }
-      updateData.startsAt = startDate;
+      newStartsAt = new Date(data.startsAt);
+      updateData.startsAt = newStartsAt;
     }
     if (data.endsAt !== undefined) {
-      const endDate = new Date(data.endsAt);
-      if (isNaN(endDate.getTime())) {
+      if (!validators.isDate(data.endsAt)) {
         throw new BadRequestError('Invalid endsAt date format');
       }
-      updateData.endsAt = endDate;
+      newEndsAt = new Date(data.endsAt);
+      updateData.endsAt = newEndsAt;
     }
+    
+    // Validate date range: endsAt must be after startsAt
+    if (!validators.isValidDateRange(newStartsAt.toISOString(), newEndsAt.toISOString())) {
+      throw new BadRequestError('endsAt must be after startsAt');
+    }
+    
     if (data.features !== undefined) {
       if (!Array.isArray(data.features)) {
         throw new BadRequestError('Features must be an array');
       }
-
-      // Check if all features exist and determine if any are premium
-      const features = await Promise.all(
-        data.features.map(async (featureId) => {
-          const feature = await this.entitlementRepository.findFeatureById(featureId);
-          if (!feature) {
-            throw new NotFoundError(`Feature '${featureId}' not found`);
-          }
-          return feature;
-        })
-      );
-
-      updateData.hasPremiumFeatures = features.some((f) => f.isPremium);
+      
+      // Validate that features array is not empty
+      if (data.features.length === 0) {
+        throw new BadRequestError('At least one feature is required');
+      }
 
       // Replace all features (delete existing and create new)
       updateData.features = {
         deleteMany: {},
         create: data.features.map((featureId) => ({ featureId })),
       };
-    }
-
-    // Validate date range if both dates are being updated
-    if (updateData.startsAt && updateData.endsAt) {
-      const startDate = updateData.startsAt as Date;
-      const endDate = updateData.endsAt as Date;
-      if (endDate <= startDate) {
-        throw new BadRequestError('endsAt must be after startsAt');
-      }
     }
 
     return this.entitlementRepository.update(id, updateData);

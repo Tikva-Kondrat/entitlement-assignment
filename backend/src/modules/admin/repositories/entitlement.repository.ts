@@ -125,4 +125,14 @@ export class EntitlementRepository {
       where: { id },
     });
   }
+
+  async findFeaturesByIds(ids: string[]) {
+    return prisma.feature.findMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+    });
+  }
 }

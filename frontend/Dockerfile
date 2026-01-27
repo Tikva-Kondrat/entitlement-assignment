@@ -3,6 +3,11 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Accept build argument for API base URL
+# Next.js requires NEXT_PUBLIC_* variables at build time
+ARG NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+
 # Copy package files
 COPY package*.json ./
 
@@ -11,6 +16,9 @@ RUN npm ci
 
 # Copy source code
 COPY . .
+
+# Create public directory if it doesn't exist (Next.js expects it)
+RUN mkdir -p public
 
 # Build Next.js application
 RUN npm run build
@@ -29,15 +37,19 @@ RUN npm ci --omit=dev && \
 
 # Copy built application from builder
 COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
 COPY --from=builder /app/next.config.js ./next.config.js
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/postcss.config.mjs ./postcss.config.mjs
 
-# Create non-root user for security
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 && \
-    chown -R nodejs:nodejs /app
+# Create empty public directory (Next.js expects it)
+# If you add static files to public/, uncomment the line below:
+# COPY --from=builder /app/public ./public
+RUN mkdir -p public
 
-USER nodejs
+# Use built-in non-root node user for security
+RUN chown -R node:node /app
+
+USER node
 
 # Expose port
 EXPOSE 3000

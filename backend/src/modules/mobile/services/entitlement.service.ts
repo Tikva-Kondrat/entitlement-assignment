@@ -8,11 +8,22 @@ export interface EffectiveEntitlement {
   /**
    * Start date of the earliest active entitlement (ISO 8601)
    * null if user has no active entitlements
+   * 
+   * Note: This represents the earliest start date among all active entitlements.
+   * If entitlements have different end dates, endAt will be the latest end date,
+   * meaning the effective entitlement period may extend beyond when some
+   * individual entitlements expire. The features list is the union of all
+   * active entitlements at the time of the request.
    */
   startAt: NullableString; // ISO 8601
   /**
    * End date of the latest active entitlement (ISO 8601)
    * null if user has no active entitlements
+   * 
+   * Note: This represents the latest end date among all active entitlements.
+   * After this date, the user's feature set may change as entitlements expire.
+   * The features list is the union of all active entitlements at the time
+   * of the request, not a guarantee of features until endAt.
    */
   endAt: NullableString; // ISO 8601
   computedAt: string; // ISO 8601

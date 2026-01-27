@@ -3,10 +3,11 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
+# Copy package and TypeScript config files
 COPY package*.json ./
 COPY prisma.config.ts ./
 COPY tsconfig.json ./
+COPY tsconfig.build.json ./
 
 # Install all dependencies (including dev dependencies for build)
 RUN npm ci
@@ -45,12 +46,10 @@ RUN npx prisma generate
 # Copy built application
 COPY --from=builder /app/dist ./dist
 
-# Create non-root user for security
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 && \
-    chown -R nodejs:nodejs /app
+# Use built-in non-root node user for security
+RUN chown -R node:node /app
 
-USER nodejs
+USER node
 
 # Expose port
 EXPOSE 4000

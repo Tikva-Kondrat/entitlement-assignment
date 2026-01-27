@@ -9,16 +9,30 @@ export class UserService {
     this.userRepository = userRepository || new UserRepository();
   }
 
+  /**
+   * Get all users with an additional field `isPremiumUser` indicating
+   * this is a NON-PRODUCTION method for admin purposes only.
+   */
   async getAllUsers() {
     const users = await this.userRepository.findAll(true);
+    const now = new Date();
 
-    return users.map((user) => ({
-      ...user,
-      isPremiumUser:
-        user.userEntitlements?.some(
-          (ue) => ue.entitlement && ue.entitlement.hasPremiumFeatures
-        ) ?? false,
-    }));
+    return users.map((user) => {
+      // Check only active entitlements (not expired)
+      const hasActivePremiumEntitlement = user.userEntitlements?.some(
+        (ue) => {
+          if (!ue.entitlement) return false;
+          const entitlement = ue.entitlement;
+          const isActive = entitlement.startsAt <= now && entitlement.endsAt > now;
+          return isActive && entitlement.hasPremiumFeatures;
+        }
+      ) ?? false;
+
+      return {
+        ...user,
+        isPremiumUser: hasActivePremiumEntitlement,
+      };
+    });
   }
 
   async getUserById(id: string) {
@@ -27,13 +41,7 @@ export class UserService {
       throw new NotFoundError('User not found');
     }
 
-    return {
-      ...user,
-      // isPremiumUser:
-      //   user.userEntitlements?.some(
-      //     (ue) => ue.entitlement && ue.entitlement.hasPremiumFeatures
-      //   ) ?? false,
-    };
+    return user
   }
 
   async createUser(data: { email: string; name: string }) {
