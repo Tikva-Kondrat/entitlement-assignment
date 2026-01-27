@@ -5,6 +5,7 @@ import {
   getUserEntitlements,
   unassign as unassignApi,
 } from '@/modules/admin/api/assignments/assignments.api';
+import {ENTITLEMENTS_KEY} from "@/modules/admin/api/entitlements/entitlements.hooks";
 
 const ASSIGNMENTS_KEY = ['admin', 'assignments'] as const;
 const USERS_KEY = ['admin', 'users'] as const;
@@ -26,8 +27,8 @@ export function useAssign() {
       assignApi(entitlementId, userIds),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ASSIGNMENTS_KEY }).then();
-      qc.invalidateQueries({ queryKey: USERS_KEY }).then();
-     // qc.invalidateQueries({ queryKey: ENTITLEMENTS_KEY }).then();
+   //   qc.invalidateQueries({ queryKey: USERS_KEY }).then();
+      qc.invalidateQueries({ queryKey: ENTITLEMENTS_KEY }).then();
     },
   });
 }

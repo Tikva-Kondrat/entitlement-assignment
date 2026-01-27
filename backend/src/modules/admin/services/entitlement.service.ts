@@ -1,7 +1,8 @@
-import { EntitlementRepository } from '../repositories';
-import { Prisma } from '@prisma/client';
-import { NotFoundError, BadRequestError } from '../../../shared';
-import {prisma} from "../../../lib/prisma";
+import {EntitlementRepository} from '../repositories';
+import {Prisma} from '@prisma/client';
+import {BadRequestError, NotFoundError} from '../../../shared';
+import {prisma} from '../../../lib/prisma';
+import {CreateEntitlementDto, UpdateEntitlementDto} from '../dto';
 
 export class EntitlementService {
   private entitlementRepository: EntitlementRepository;
@@ -43,12 +44,7 @@ export class EntitlementService {
   }
 
 
-  async createEntitlement(data: {
-    name?: string;
-    startsAt: string;
-    endsAt: string;
-    features: string[];
-  }) {
+  async createEntitlement(data: CreateEntitlementDto) {
     // Validate input
     if (!data.startsAt || !data.endsAt || !data.features || !Array.isArray(data.features)) {
       throw new BadRequestError('startsAt, endsAt, and features (array) are required');
@@ -97,12 +93,7 @@ export class EntitlementService {
 
   async updateEntitlement(
     id: string,
-    data: {
-      name?: string;
-      startsAt?: string;
-      endsAt?: string;
-      features?: string[];
-    }
+    data: UpdateEntitlementDto
   ) {
     // Check if entitlement exists
     const exists = await this.entitlementRepository.exists(id);
@@ -143,8 +134,7 @@ export class EntitlementService {
         })
       );
 
-      const hasPremiumFeatures = features.some((f) => f.isPremium);
-      updateData.hasPremiumFeatures = hasPremiumFeatures;
+      updateData.hasPremiumFeatures = features.some((f) => f.isPremium);
 
       // Replace all features (delete existing and create new)
       updateData.features = {

@@ -3,6 +3,20 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 
 export class AssignmentRepository {
+  /**
+   * Assign entitlement to multiple users
+   * - Uses bulk insert for performance
+   * - Skips duplicates (idempotent)
+   * - Relies on DB constraints for validation
+   */
+  async assignToUsers(
+    data: { userId: string; entitlementId: string }[]
+  ) {
+    return prisma.userEntitlement.createMany({
+      data,
+      skipDuplicates: true,
+    });
+  }
   async create(data: Prisma.UserEntitlementCreateInput) {
     return prisma.userEntitlement.create({
       data,
@@ -10,13 +24,6 @@ export class AssignmentRepository {
         user: true,
         entitlement: true,
       },
-    });
-  }
-
-  async createMany(data: Prisma.UserEntitlementCreateManyInput[]) {
-    return prisma.userEntitlement.createMany({
-      data,
-      skipDuplicates: true,
     });
   }
 
@@ -37,38 +44,6 @@ export class AssignmentRepository {
       include: {
         user: true,
         entitlement: true,
-      },
-    });
-  }
-
-  async findByEntitlementId(entitlementId: string) {
-    return prisma.userEntitlement.findMany({
-      where: { entitlementId },
-      include: {
-        user: true,
-        entitlement: true,
-      },
-    });
-  }
-
-  async exists(userId: string, entitlementId: string): Promise<boolean> {
-    const assignment = await prisma.userEntitlement.findUnique({
-      where: {
-        userId_entitlementId: {
-          userId,
-          entitlementId,
-        },
-      },
-      select: { id: true },
-    });
-    return !!assignment;
-  }
-
-  async findUsersByEntitlement(entitlementId: string) {
-    return prisma.userEntitlement.findMany({
-      where: { entitlementId },
-      include: {
-        user: true,
       },
     });
   }

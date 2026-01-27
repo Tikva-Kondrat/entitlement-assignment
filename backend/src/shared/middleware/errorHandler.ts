@@ -1,6 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
-import { AppError } from '../errors';
-import { isPrismaError, PrismaError } from '../types/prisma.types';
+import {NextFunction, Request, Response} from 'express';
+import {AppError} from '../errors';
+import {Prisma} from "@prisma/client";
 
 /**
  * Error response format
@@ -14,7 +14,7 @@ interface ErrorResponse {
  */
 function logError(err: Error, req: Request, statusCode: number, additionalInfo?: Record<string, unknown>) {
   const isDevelopment = process.env.NODE_ENV === 'development';
-  
+
   console.error('Error:', {
     name: err.name,
     message: err.message,
@@ -22,23 +22,24 @@ function logError(err: Error, req: Request, statusCode: number, additionalInfo?:
     path: req.path,
     method: req.method,
     ...additionalInfo,
-    ...(isDevelopment && { stack: err.stack }),
+    ...(isDevelopment && {stack: err.stack}),
   });
 }
 
 /**
  * Map Prisma error codes to HTTP status codes and user-friendly messages
  */
-function handlePrismaError(prismaError: PrismaError): { statusCode: number; message: string } {
+function handlePrismaError(prismaError: Prisma.PrismaClientKnownRequestError): { statusCode: number; message: string } {
   switch (prismaError.code) {
     case 'P2025':
-      return { statusCode: 404, message: 'Record not found' };
+      return {statusCode: 404, message: 'Record not found'};
     case 'P2002':
-      return { statusCode: 409, message: 'A record with this value already exists' };
-    case 'P2003':
-      return { statusCode: 400, message: 'Invalid reference to related record' };
+      return {statusCode: 409, message: 'A record with this value already exists'};
+    case 'P2003': {
+      return {statusCode: 404, message: "Related record(s) not found"};
+    }
     default:
-      return { statusCode: 500, message: prismaError.message || 'Database error' };
+      return {statusCode: 500, message: prismaError.message || 'Database error'};
   }
 }
 
@@ -53,20 +54,21 @@ export const errorHandler = (
   res: Response,
   next: NextFunction
 ): void => {
-  // Handle AppError instances (custom application errors)
-  if (err instanceof AppError) {
-    logError(err, req, err.statusCode);
-    const response: ErrorResponse = { error: err.message };
-    res.status(err.statusCode).json(response);
+
+  // Handle Prisma errors
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    const {statusCode, message} = handlePrismaError(err);
+    logError(err, req, statusCode, {code: err.code});
+    const response: ErrorResponse = {error: message};
+    res.status(statusCode).json(response);
     return;
   }
 
-  // Handle Prisma errors
-  if (isPrismaError(err)) {
-    const { statusCode, message } = handlePrismaError(err);
-    logError(err, req, statusCode, { code: err.code });
-    const response: ErrorResponse = { error: message };
-    res.status(statusCode).json(response);
+  // Handle AppError instances (custom application errors)
+  if (err instanceof AppError) {
+    logError(err, req, err.statusCode);
+    const response: ErrorResponse = {error: err.message};
+    res.status(err.statusCode).json(response);
     return;
   }
 
@@ -74,9 +76,9 @@ export const errorHandler = (
   const statusCode = 500;
   const message = err.message || 'Internal server error';
   logError(err, req, statusCode);
-  const response: ErrorResponse = { error: message };
+  const response: ErrorResponse = {error: message};
   res.status(statusCode).json(response);
-  
+
   // Call next to ensure Express knows error was handled
   next();
 };

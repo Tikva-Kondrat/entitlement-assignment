@@ -1,7 +1,6 @@
 import { UserRepository } from '../repositories';
 import { Prisma } from '@prisma/client';
-import { NotFoundError, BadRequestError, ConflictError } from '../../../shared';
-import { isPrismaError } from '../../../shared';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../shared';
 
 export class UserService {
   private userRepository: UserRepository;
@@ -11,7 +10,15 @@ export class UserService {
   }
 
   async getAllUsers() {
-    return this.userRepository.findAll();
+    const users = await this.userRepository.findAll(true);
+
+    return users.map((user) => ({
+      ...user,
+      isPremiumUser:
+        user.userEntitlements?.some(
+          (ue) => ue.entitlement && ue.entitlement.hasPremiumFeatures
+        ) ?? false,
+    }));
   }
 
   async getUserById(id: string) {
@@ -19,7 +26,14 @@ export class UserService {
     if (!user) {
       throw new NotFoundError('User not found');
     }
-    return user;
+
+    return {
+      ...user,
+      // isPremiumUser:
+      //   user.userEntitlements?.some(
+      //     (ue) => ue.entitlement && ue.entitlement.hasPremiumFeatures
+      //   ) ?? false,
+    };
   }
 
   async createUser(data: { email: string; name: string }) {
@@ -50,29 +64,10 @@ export class UserService {
       throw new BadRequestError('No fields to update');
     }
 
-    try {
-      return await this.userRepository.update(id, updateData);
-    } catch (error: unknown) {
-      if (isPrismaError(error)) {
-        if (error.code === 'P2025') {
-          throw new NotFoundError('User not found');
-        }
-
-        if (error.code === 'P2002') {
-          throw new ConflictError('Email already exists');
-        }
-      }
-
-      throw error;
-    }
+    return await this.userRepository.update(id, updateData);
   }
 
   async deleteUser(id: string) {
-    const exists = await this.userRepository.exists(id);
-    if (!exists) {
-      throw new NotFoundError('User not found');
-    }
-
     return this.userRepository.delete(id);
   }
 }

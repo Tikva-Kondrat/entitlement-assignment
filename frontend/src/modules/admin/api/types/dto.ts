@@ -32,10 +32,7 @@ export interface FeatureDto {
 export interface EntitlementFeatureDto {
   entitlementId: string;
   featureId: string;
-  feature?: {
-    id: string;
-    isPremium: boolean;
-  };
+  feature?: FeatureDto;
 }
 
 /* ---------- User (Prisma model) ---------- */
@@ -44,6 +41,7 @@ export interface UserDto {
   id: string;
   email: string;
   name: string;
+  isPremiumUser?: boolean;
   // createdAt: string;
   // updatedAt: string;
   userEntitlements?: UserEntitlementDto[];
@@ -60,13 +58,7 @@ export interface EntitlementDto {
   createdAt: string;
   updatedAt: string;
   /** Features relation with feature details */
-  features?: Array<{
-    featureId: string;
-    feature: {
-      id: string;
-      isPremium: boolean;
-    };
-  }>;
+  features?: EntitlementFeatureDto[];
   /** Count of related entities */
   _count?: {
     userEntitlements: number;

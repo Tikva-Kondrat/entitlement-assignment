@@ -1,6 +1,5 @@
-import { FeatureRepository } from '../repositories';
-import { NotFoundError, BadRequestError, ConflictError } from '../../../shared';
-import { isPrismaError } from '../../../shared';
+import {FeatureRepository} from '../repositories';
+import {BadRequestError, ConflictError, NotFoundError} from '../../../shared';
 
 export class FeatureService {
   private featureRepository: FeatureRepository;
@@ -37,20 +36,10 @@ export class FeatureService {
     if (existingFeature) {
       throw new ConflictError('Feature with this ID already exists');
     }
-
-    try {
-      return await this.featureRepository.create({
-        id: data.id,
-        isPremium: data.isPremium ?? false,
-      });
-    } catch (error: unknown) {
-      if (isPrismaError(error)) {
-        if (error.code === 'P2002') {
-          throw new ConflictError('Feature with this ID already exists');
-        }
-      }
-      throw error;
-    }
+    return await this.featureRepository.create({
+      id: data.id,
+      isPremium: data.isPremium ?? false,
+    });
   }
 
   async deleteFeature(id: string) {
@@ -63,15 +52,6 @@ export class FeatureService {
     if (feature.entitlements && feature.entitlements.length > 0) {
       throw new BadRequestError('Cannot delete feature that is used in entitlements');
     }
-
-    try {
-      return await this.featureRepository.delete(id);
-    } catch (error: unknown) {
-      if (isPrismaError(error)) {
-        // Handle any other Prisma errors
-        throw new BadRequestError('Failed to delete feature');
-      }
-      throw error;
-    }
+    return await this.featureRepository.delete(id);
   }
 }

@@ -9,18 +9,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const isDashboard = pathname === '/admin';
 
   if (isDashboard) {
-    return <>{children}</>;
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="my-2">{children}</div>
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-4xl p-8">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       <Link
         href="/admin"
         className="mb-8 inline-block text-blue-600 no-underline hover:underline"
       >
         ← Back to Dashboard
       </Link>
-      {children}
+      <div className="my-2">{children}</div>
     </div>
   );
 }

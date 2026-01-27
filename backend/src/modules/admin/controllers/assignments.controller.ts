@@ -1,26 +1,30 @@
 import { Request, Response } from 'express';
 import { AssignmentService } from '../services';
+import {
+  AssignEntitlementToUsersDto,
+  UnassignEntitlementFromUsersDto,
+} from '../dto';
 
 const assignmentService = new AssignmentService();
 
 export const assignEntitlementToUsers = async (req: Request, res: Response) => {
-  const { entitlementId, userIds } = req.body;
-  const result = await assignmentService.assignEntitlementToUsers(
+  const { entitlementId, userIds } = req.body as AssignEntitlementToUsersDto;
+  await assignmentService.assignEntitlementToUsers({
     entitlementId,
-    userIds
-  );
-  res.status(201).json(result);
+    userIds,
+  });
+  res.status(201).json({});
 };
 
 export const unassignEntitlementFromUsers = async (
   req: Request,
   res: Response
 ) => {
-  const { entitlementId, userIds } = req.body;
-  const result = await assignmentService.unassignEntitlementFromUsers(
+  const { entitlementId, userIds } = req.body as UnassignEntitlementFromUsersDto;
+  const result = await assignmentService.unassignEntitlementFromUsers({
     entitlementId,
-    userIds
-  );
+    userIds,
+  });
   res.json(result);
 };
 

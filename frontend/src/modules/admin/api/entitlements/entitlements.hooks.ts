@@ -1,24 +1,14 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
-import type {
-  CreateEntitlementDto,
-  EntitlementDto,
-  UpdateEntitlementDto,
-  UserDto,
-} from '@/modules/admin/api/types/dto';
+import {useMutation, useQuery, useQueryClient,} from '@tanstack/react-query';
+import type {CreateEntitlementDto, EntitlementDto, UpdateEntitlementDto, UserDto,} from '@/modules/admin/api/types/dto';
 import {
   createEntitlement,
   deleteEntitlement,
   getAllEntitlements,
-  getEntitlementById,
   getEntitlementUsers,
   updateEntitlement,
 } from '@/modules/admin/api/entitlements/entitlements.api';
 
-const ENTITLEMENTS_KEY = ['admin', 'entitlements'] as const;
+export const ENTITLEMENTS_KEY = ['entitlements'] as const;
 
 export function useGetAllEntitlements() {
   return useQuery<EntitlementDto[]>({
@@ -26,13 +16,13 @@ export function useGetAllEntitlements() {
     queryFn: () => getAllEntitlements(),
   });
 }
-
-export function useGetEntitlementById(id: string) {
-  return useQuery<EntitlementDto>({
-    queryKey: [...ENTITLEMENTS_KEY, id],
-    queryFn: () => getEntitlementById(id),
-  });
-}
+//
+// export function useGetEntitlementById(id: string) {
+//   return useQuery<EntitlementDto>({
+//     queryKey: [...ENTITLEMENTS_KEY, id],
+//     queryFn: () => getEntitlementById(id),
+//   });
+// }
 
 export function useCreateEntitlement() {
   const qc = useQueryClient();

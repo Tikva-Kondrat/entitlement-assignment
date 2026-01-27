@@ -66,7 +66,14 @@ export default function UsersPage() {
             className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-white p-6"
           >
             <div>
-              <h3 className="font-semibold">{user.name}</h3>
+              <h3 className="font-semibold flex items-center gap-2">
+                <span>{user.name}</span>
+                {user.isPremiumUser && (
+                  <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">
+                    Premium
+                  </span>
+                )}
+              </h3>
               <p className="mt-1 text-gray-600">{user.email}</p>
               <p className="mt-1 text-sm text-gray-400">
                 Entitlements: {user.userEntitlements?.length ?? 0}

@@ -4,7 +4,6 @@
  */
 
 export * from './types';
-export * from './types/prisma.types';
 export * from './errors';
 export * from './utils';
 export { errorHandler } from './middleware/errorHandler';
